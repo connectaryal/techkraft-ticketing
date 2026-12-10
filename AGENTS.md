@@ -1,9 +1,30 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Project Instructions
 
-# This is NOT the Next.js you know
+You are working on the TechKraft Ticket Booking project.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+Before making changes:
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+1. Read `context/overview.md`.
+2. Read `context/architecture.md`.
+3. Read other context files relevant to your task.
 
-<!-- END:nextjs-agent-rules -->
+## Rules
+
+- Follow the established project architecture and coding standards.
+- Use TypeScript throughout the project.
+- Keep the backend as a modular monolith.
+- Use shadcn/ui for frontend components.
+- Keep business logic in NestJS.
+- Use PostgreSQL as the source of truth.
+- Prioritize booking correctness and inventory consistency.
+- Avoid unnecessary dependencies and abstractions.
+- Write tests for important business logic.
+- Do not modify unrelated files.
+- Update documentation when architectural decisions change.
+- Never claim unverified functionality or test results.
+
+## Development Approach
+
+Understand → Plan → Implement → Test → Review.
+
+Prefer simple, maintainable solutions over unnecessary complexity.
