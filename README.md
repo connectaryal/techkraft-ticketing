@@ -10,30 +10,97 @@ Concert ticket booking app for the TechKraft assessment. It's a pnpm + Turborepo
 | `packages/shared` | Shared types and Zod schemas                    |
 | `packages/ui`     | shadcn/ui components                            |
 
-## Prerequisites
+## Getting Started
 
-- Node.js 24+, pnpm 11
-- Docker (for local PostgreSQL)
+There are two ways to run the app:
 
-## Setup
+- **Option A: Docker.** Runs the whole stack in containers. You only need Docker.
+- **Option B: Local development.** Runs the apps on your machine with hot reload. PostgreSQL still runs in Docker.
+
+Either way, once it's running you can open:
+
+| Service    | URL                   |
+| ---------- | --------------------- |
+| Web        | http://localhost:3000 |
+| API        | http://localhost:4000 |
+| PostgreSQL | `localhost:5432`      |
+
+> Both options use ports 3000, 4000 and 5432. Make sure nothing else is using them, and don't run both options at the same time.
+
+### Option A: Docker
+
+**Prerequisites:** Docker with Docker Compose v2.
 
 ```bash
+git clone <repo-url> techkraft-ticketing
+cd techkraft-ticketing
+
+# Build the images and start PostgreSQL, migrations, API and web
+docker compose --profile app up -d --build
+```
+
+If you have pnpm installed, you can use these shortcuts instead:
+
+```bash
+pnpm docker:up     # build and start everything
+pnpm docker:logs   # follow the logs
+pnpm docker:down   # stop and remove the containers (database data is kept)
+```
+
+How it works:
+
+- The root `Dockerfile` builds the monorepo once and creates the `api` and `web` images.
+- Containers start in this order: `postgres`, then `migrate`, then `api`, then `web`. The `migrate` container runs `prisma migrate deploy` once and exits.
+- You don't need any `.env` files. Environment variables are set in `docker-compose.yml`.
+- `NEXT_PUBLIC_API_URL` is baked in when the web image is built (a build arg in `docker-compose.yml`). If you change it, rebuild with `--build`.
+- To also delete the database volume, run `docker compose --profile app down -v`.
+
+### Option B: Local development
+
+**Prerequisites:** Node.js 24+, pnpm 11, and Docker (for PostgreSQL).
+
+```bash
+git clone <repo-url> techkraft-ticketing
+cd techkraft-ticketing
+
+# 1. Install dependencies
 pnpm install
 
-# Environment files
+# 2. Create the env files
 cp packages/db/.env.example packages/db/.env
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 
-# Start PostgreSQL
+# 3. Start PostgreSQL (only the database container)
 pnpm db:up
 
-# Apply migrations (once models exist)
+# 4. Generate the Prisma client and apply migrations
+pnpm db:generate
 pnpm db:migrate
 
-# Run web + api in watch mode
+# 5. Run web + api in watch mode
 pnpm dev
 ```
+
+To run a production build locally:
+
+```bash
+pnpm build
+pnpm --filter api start:prod   # API on :4000
+pnpm --filter web start        # web on :3000
+```
+
+Run `pnpm db:down` to stop PostgreSQL.
+
+To run a production build locally:
+
+```bash
+pnpm build
+pnpm --filter api start:prod   # API on :4000
+pnpm --filter web start        # web on :3000
+```
+
+Run `pnpm db:down` to stop PostgreSQL.
 
 ## Scripts
 
@@ -48,6 +115,9 @@ pnpm dev
 | `pnpm db:generate` | Generate the Prisma client                     |
 | `pnpm db:migrate`  | Create/apply migrations (`prisma migrate dev`) |
 | `pnpm db:studio`   | Open Prisma Studio                             |
+| `pnpm docker:up`   | Build and start the full stack in Docker       |
+| `pnpm docker:logs` | Follow the logs from the Docker stack          |
+| `pnpm docker:down` | Stop the Docker stack                          |
 
 ## Adding UI components
 

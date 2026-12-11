@@ -11,6 +11,9 @@
     "test": "turbo test",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
+    "docker:up": "docker compose --profile app up -d --build",
+    "docker:down": "docker compose --profile app down",
+    "docker:logs": "docker compose --profile app logs -f",
     "db:generate": "pnpm --filter @workspace/db db:generate",
     "db:migrate": "pnpm --filter @workspace/db db:migrate",
     "db:studio": "pnpm --filter @workspace/db db:studio"

@@ -20,3 +20,4 @@
 - Ports: web runs on 3000, the API on 4000. The API allows CORS from `WEB_ORIGIN`.
 - Env files: `packages/db/.env` (Prisma CLI), `apps/api/.env`, `apps/web/.env.local`. Each has a matching `.env.example`.
 - Local PostgreSQL 17 runs via the root `docker-compose.yml`.
+- The root multi-stage `Dockerfile` builds the monorepo once and has these targets: `build` (full workspace, used by the `migrate` service), `api` and `web`. The `migrate`, `api` and `web` compose services use the `app` profile (`pnpm docker:up`), so `pnpm db:up` still starts only Postgres.
