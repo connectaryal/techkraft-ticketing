@@ -2,12 +2,12 @@
 
 ## Project Setup
 
-- [ ] Initialize pnpm monorepo.
-- [ ] Configure Turborepo.
-- [ ] Set up Next.js frontend.
-- [ ] Initialize shadcn/ui.
-- [ ] Set up NestJS backend.
-- [ ] Configure PostgreSQL and Prisma.
+- [x] Initialize pnpm monorepo.
+- [x] Configure Turborepo.
+- [x] Set up Next.js frontend.
+- [x] Initialize shadcn/ui.
+- [x] Set up NestJS backend.
+- [x] Configure PostgreSQL and Prisma.
 
 ## Frontend
 

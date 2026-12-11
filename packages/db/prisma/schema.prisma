@@ -1,0 +1,13 @@
+// Prisma schema for TechKraft Ticketing.
+// Domain models (events, ticket tiers, bookings) are added in the schema design step.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
