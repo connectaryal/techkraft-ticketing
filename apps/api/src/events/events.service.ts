@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EventStatus } from '@workspace/db';
-import type { EventDetailDto, EventSummaryDto } from '@workspace/shared';
+import type { EventDetail, EventSummary } from '@workspace/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const EVENT_SUMMARY_SELECT = {
@@ -27,7 +27,7 @@ const TICKET_TYPE_AVAILABILITY_SELECT = {
 export class EventsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findPublishedEvents(): Promise<EventSummaryDto[]> {
+  async findPublishedEvents(): Promise<EventSummary[]> {
     return this.prisma.event.findMany({
       where: { status: EventStatus.PUBLISHED },
       select: EVENT_SUMMARY_SELECT,
@@ -35,7 +35,7 @@ export class EventsService {
     });
   }
 
-  async findPublishedEventBySlug(slug: string): Promise<EventDetailDto> {
+  async findPublishedEventBySlug(slug: string): Promise<EventDetail> {
     const event = await this.prisma.event.findUnique({
       where: { slug },
       select: {
