@@ -8,8 +8,15 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   constructor() {
-    const { databaseUrl } = getEnvConfig();
-    super({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+    const { databaseUrl, databasePoolMax } = getEnvConfig();
+    super({
+      adapter: new PrismaPg({
+        connectionString: databaseUrl,
+        max: databasePoolMax,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 5_000,
+      }),
+    });
   }
 
   async onModuleInit(): Promise<void> {

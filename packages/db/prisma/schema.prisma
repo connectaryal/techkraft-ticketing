@@ -87,6 +87,7 @@ model Booking {
   items BookingItem[]
 
   @@index([eventId])
+  @@index([createdAt(sort: Desc)])
   @@index([customerEmail, createdAt])
   @@index([status, expiresAt])
   @@map("bookings")

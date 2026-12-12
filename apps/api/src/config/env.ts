@@ -6,12 +6,14 @@ export interface AppEnvConfig {
   port: number;
   webUrl: string;
   databaseUrl: string;
+  databasePoolMax: number;
   reservationExpirationSeconds: number;
   expirationSweepIntervalMs: number;
 }
 
 const DEFAULT_PORT = 8000;
 const DEFAULT_WEB_URL = 'http://localhost:3000';
+const DEFAULT_DATABASE_POOL_MAX = 25;
 const DEFAULT_RESERVATION_EXPIRATION_SECONDS = 900;
 const DEFAULT_EXPIRATION_SWEEP_INTERVAL_MS = 30_000;
 const VALID_NODE_ENVS = new Set(['development', 'production', 'test']);
@@ -60,6 +62,20 @@ export function getEnvConfig(): AppEnvConfig {
     throw new Error('DATABASE_URL environment variable is required.');
   }
 
+  const rawDatabasePoolMax = process.env.DATABASE_POOL_MAX;
+  const databasePoolMax = rawDatabasePoolMax
+    ? Number(rawDatabasePoolMax)
+    : DEFAULT_DATABASE_POOL_MAX;
+  if (
+    !Number.isInteger(databasePoolMax) ||
+    databasePoolMax < 1 ||
+    databasePoolMax > 100
+  ) {
+    throw new Error(
+      `Invalid DATABASE_POOL_MAX "${rawDatabasePoolMax}". Expected an integer between 1 and 100.`,
+    );
+  }
+
   const rawReservationExpirationSeconds =
     process.env.RESERVATION_EXPIRATION_SECONDS;
   const reservationExpirationSeconds = rawReservationExpirationSeconds
@@ -92,6 +108,7 @@ export function getEnvConfig(): AppEnvConfig {
     port,
     webUrl,
     databaseUrl,
+    databasePoolMax,
     reservationExpirationSeconds,
     expirationSweepIntervalMs,
   };

@@ -26,8 +26,17 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   @Get()
-  findAll(@Query('email') email?: string): Promise<BookingResponse[]> {
-    return this.bookingsService.listBookings(email);
+  findAll(
+    @Query('email') email?: string,
+    @Query('limit') rawLimit?: string,
+    @Query('offset') rawOffset?: string,
+  ): Promise<BookingResponse[]> {
+    const limit = rawLimit !== undefined ? Number(rawLimit) : undefined;
+    const offset = rawOffset !== undefined ? Number(rawOffset) : undefined;
+    return this.bookingsService.listBookings(email, {
+      limit: Number.isInteger(limit) ? limit : undefined,
+      offset: Number.isInteger(offset) ? offset : undefined,
+    });
   }
 
   @Get(API_ROUTES.BOOKINGS.BY_ID)

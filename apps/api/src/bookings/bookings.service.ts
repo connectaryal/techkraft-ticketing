@@ -49,6 +49,8 @@ export interface ExpireBookingsResult {
 }
 
 const DEFAULT_EXPIRATION_BATCH_SIZE = 100;
+const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 100;
 
 const BOOKING_WITH_ITEMS_SELECT = {
   id: true,
@@ -98,13 +100,23 @@ type SelectedBookingRecord = Prisma.BookingGetPayload<{
 export class BookingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listBookings(customerEmail?: string): Promise<BookingResponse[]> {
+  async listBookings(
+    customerEmail?: string,
+    options?: { limit?: number; offset?: number },
+  ): Promise<BookingResponse[]> {
     const normalizedEmail = customerEmail?.trim().toLowerCase();
+    const limit = Math.min(
+      MAX_LIST_LIMIT,
+      Math.max(1, options?.limit ?? DEFAULT_LIST_LIMIT),
+    );
+    const offset = Math.max(0, options?.offset ?? 0);
+
     const records = await this.prisma.booking.findMany({
       where: normalizedEmail ? { customerEmail: normalizedEmail } : undefined,
       select: BOOKING_WITH_ITEMS_SELECT,
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: limit,
+      skip: offset,
     });
 
     return records.map((record) => this.toBookingResponse(record));
@@ -181,14 +193,23 @@ export class BookingsService {
             FOR UPDATE
           `;
 
-          // 3. Re-check idempotency key after acquiring locks to handle concurrent same-key races
-          // even when the first request consumed the final available ticket.
+          // 3. Re-check idempotency key after acquiring locks using a lightweight
+          // index lookup (avoiding multi-table joins on the common new-booking path).
           const existingInTx = await tx.booking.findUnique({
             where: { idempotencyKey },
-            select: BOOKING_WITH_ITEMS_SELECT,
+            select: { id: true, requestHash: true },
           });
           if (existingInTx) {
-            return this.resolveIdempotentBooking(existingInTx, requestHash);
+            if (existingInTx.requestHash !== requestHash) {
+              throw new ConflictException(
+                'Idempotency-Key was already used with a different booking payload.',
+              );
+            }
+            const fullExisting = await tx.booking.findUniqueOrThrow({
+              where: { id: existingInTx.id },
+              select: BOOKING_WITH_ITEMS_SELECT,
+            });
+            return this.toBookingResponse(fullExisting);
           }
 
           const lockedById = new Map(lockedRows.map((row) => [row.id, row]));
@@ -233,16 +254,21 @@ export class BookingsService {
             0,
           );
 
-          // 6. Move inventory from available to reserved in deterministic ID order.
-          for (const item of preparedItems) {
-            await tx.ticketType.update({
-              where: { id: item.ticketTypeId },
-              data: {
-                availableQuantity: { decrement: item.quantity },
-                reservedQuantity: { increment: item.quantity },
-              },
-            });
-          }
+          // 6. Move inventory from available to reserved in a single batched SQL statement
+          // (rows are already locked in deterministic ascending ID order).
+          const itemTicketTypeIds = preparedItems.map(
+            (item) => item.ticketTypeId,
+          );
+          const itemQuantities = preparedItems.map((item) => item.quantity);
+          await tx.$executeRaw`
+            UPDATE "ticket_types" AS tt
+            SET
+              "availableQuantity" = tt."availableQuantity" - v."quantity",
+              "reservedQuantity" = tt."reservedQuantity" + v."quantity",
+              "updatedAt" = NOW()
+            FROM unnest(${itemTicketTypeIds}::text[], ${itemQuantities}::int[]) AS v("id", "quantity")
+            WHERE tt."id" = v."id"
+          `;
 
           // 7. Create PENDING booking + price-snapshotted booking items atomically.
           const { reservationExpirationSeconds } = getEnvConfig();
@@ -460,6 +486,7 @@ export class BookingsService {
     }
 
     const ticketTypeIds = items.map((item) => item.ticketTypeId);
+    const quantities = items.map((item) => item.quantity);
     await tx.$queryRaw`
       SELECT "id"
       FROM "ticket_types"
@@ -468,24 +495,26 @@ export class BookingsService {
       FOR UPDATE
     `;
 
-    for (const item of items) {
-      if (targetStatus === BookingStatus.CONFIRMED) {
-        await tx.ticketType.update({
-          where: { id: item.ticketTypeId },
-          data: {
-            reservedQuantity: { decrement: item.quantity },
-            soldQuantity: { increment: item.quantity },
-          },
-        });
-      } else {
-        await tx.ticketType.update({
-          where: { id: item.ticketTypeId },
-          data: {
-            reservedQuantity: { decrement: item.quantity },
-            availableQuantity: { increment: item.quantity },
-          },
-        });
-      }
+    if (targetStatus === BookingStatus.CONFIRMED) {
+      await tx.$executeRaw`
+        UPDATE "ticket_types" AS tt
+        SET
+          "reservedQuantity" = tt."reservedQuantity" - v."quantity",
+          "soldQuantity" = tt."soldQuantity" + v."quantity",
+          "updatedAt" = NOW()
+        FROM unnest(${ticketTypeIds}::text[], ${quantities}::int[]) AS v("id", "quantity")
+        WHERE tt."id" = v."id"
+      `;
+    } else {
+      await tx.$executeRaw`
+        UPDATE "ticket_types" AS tt
+        SET
+          "reservedQuantity" = tt."reservedQuantity" - v."quantity",
+          "availableQuantity" = tt."availableQuantity" + v."quantity",
+          "updatedAt" = NOW()
+        FROM unnest(${ticketTypeIds}::text[], ${quantities}::int[]) AS v("id", "quantity")
+        WHERE tt."id" = v."id"
+      `;
     }
   }
 

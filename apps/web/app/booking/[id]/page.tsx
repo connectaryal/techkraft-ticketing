@@ -133,10 +133,8 @@ export default function BookingResultPage() {
     setPaymentError(null)
 
     try {
-      await payBooking(booking.id, { outcome })
-      // Retrieve authoritative booking state from backend after payment transition.
-      const refreshed = await getBookingById(booking.id)
-      setBooking(refreshed)
+      const updated = await payBooking(booking.id, { outcome })
+      setBooking(updated)
     } catch (error) {
       setPaymentError(
         error instanceof ApiClientError

@@ -7,7 +7,7 @@ import { ArrowRight, Menu, Moon, Sun, Ticket, X } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
-import { DEFAULT_EVENT_SLUG } from "@/lib/mock-data"
+import { APP_CONFIG } from "@/lib/config"
 import { useBookingStore } from "@/lib/booking-store"
 
 export function SiteHeader() {
@@ -17,7 +17,7 @@ export function SiteHeader() {
     useBookingStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  const ticketsHref = `/events/${activeEventSlug ?? DEFAULT_EVENT_SLUG}`
+  const ticketsHref = `/events/${activeEventSlug ?? APP_CONFIG.events.defaultSlug}`
   const navItems = [
     { label: "Concert", href: "/" },
     { label: "Tickets", href: ticketsHref },

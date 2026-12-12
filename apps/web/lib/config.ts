@@ -2,7 +2,7 @@ import { normalizeBaseUrl } from "./url"
 
 const DEFAULT_API_BASE_URL = "http://localhost:4000"
 const DEFAULT_API_PREFIX = "/api/v1"
-
+const DEFAULT_EVENT_SLUG = "solstice-sessions-2026"
 
 export const APP_CONFIG = {
   api: {
@@ -11,6 +11,9 @@ export const APP_CONFIG = {
     publicBaseUrl: normalizeBaseUrl(
       process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_BASE_URL
     ),
+  },
+  events: {
+    defaultSlug: DEFAULT_EVENT_SLUG,
   },
 } as const
 
