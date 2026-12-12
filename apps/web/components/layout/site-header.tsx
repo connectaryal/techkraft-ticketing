@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, Moon, Sun, Ticket, X } from "lucide-react"
+import { ArrowRight, Menu, Moon, Sun, Ticket, X } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
-import { DEFAULT_EVENT_SLUG } from "@/lib/mock-data"
+import { DEFAULT_EVENT_SLUG, getFeaturedEvent } from "@/lib/mock-data"
 import { useBookingStore } from "@/lib/booking-store"
 
 const NAV_ITEMS = [
@@ -18,6 +18,7 @@ const NAV_ITEMS = [
 
 export function SiteHeader() {
   const pathname = usePathname()
+  const event = getFeaturedEvent()
   const { resolvedTheme, setTheme } = useTheme()
   const { totalSelectedTickets, isHydrated } = useBookingStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -44,7 +45,7 @@ export function SiteHeader() {
             <span className="flex size-7 items-center justify-center rounded-md bg-brand text-brand-foreground">
               <Ticket className="size-4" aria-hidden="true" />
             </span>
-            <span>TechKraft Live</span>
+            <span>TechKraft <span className="text-brand text-xs">Live</span></span>
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
@@ -95,10 +96,12 @@ export function SiteHeader() {
             </Link>
           ) : (
             <Link
-              href={`/events/${DEFAULT_EVENT_SLUG}`}
-              className="hidden h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+              href={`/events/${event.slug}`}
+              className="inline-flex h-12 items-center gap-2.5 rounded-lg bg-brand px-6 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Get Tickets
+              <Ticket className="size-4" aria-hidden="true" />
+              <span>Get Tickets</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           )}
 

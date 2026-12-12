@@ -1,7 +1,8 @@
-import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, Calendar, Clock, MapPin } from "lucide-react"
+import { Badge } from "@workspace/ui/components/badge"
+import { Heading } from "@workspace/ui/components/heading"
 import { EventInfoPanel } from "@/components/events/event-info-panel"
 import { EventTicketSelector } from "@/components/events/event-ticket-selector"
 import { getEventBySlug } from "@/lib/mock-data"
@@ -23,57 +24,110 @@ export default async function EventDetailsPage({
     notFound()
   }
 
+  const totalRemaining = event.tiers.reduce(
+    (sum, item) => sum + item.remaining,
+    0
+  )
+
   return (
     <div>
-      {/* Event Banner */}
-      <section className="relative overflow-hidden border-b border-border bg-neutral-950 text-white">
-        <div className="absolute inset-0">
-          <Image
-            src={event.heroImage}
-            alt={event.title}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center opacity-55"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/70 to-neutral-950/45" />
-        </div>
+      {/* Editorial Box-Office Hero */}
+      <section className="border-b border-border bg-secondary/35">
+        <div className="container mx-auto py-8 lg:py-12">
+          {/* Top Breadcrumb & Live Availability */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 pb-4">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span>Concert Overview</span>
+            </Link>
 
-        <div className="container relative mx-auto py-10 lg:py-14">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-neutral-300 transition-colors hover:text-white"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Back to concert overview</span>
-          </Link>
+            <Badge variant="success" className="font-mono tabular-nums">
+              <span
+                className="size-1.5 rounded-full bg-current"
+                aria-hidden="true"
+              />
+              On Sale · {totalRemaining} seats left
+            </Badge>
+          </div>
 
-          <div className="mt-6 max-w-3xl space-y-4">
-            <p className="text-sm font-medium text-amber-300">{event.artist}</p>
-            <h1 className="font-heading text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
+          {/* Main 12-Column Editorial Split */}
+          <div className="grid items-center gap-8 pt-8">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+              <span className="font-mono font-medium uppercase tracking-wider text-brand">
+                {event.artist}
+              </span>
+              {event.supportActs.length > 0 && (
+                <>
+                  <span className="text-border" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="text-muted-foreground">
+                    With {event.supportActs.join(" & ")}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <Heading size="h1" className="lg:text-5xl">
               {event.title}
-            </h1>
-            <p className="text-sm leading-relaxed text-neutral-200 sm:text-base">
+            </Heading>
+
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
               {event.description}
             </p>
 
-            <div className="flex flex-wrap gap-x-6 gap-y-2.5 pt-2 text-sm text-neutral-200">
-              <span className="inline-flex items-center gap-2">
+            <dl className="grid grid-cols-1 gap-4 border-t border-border pt-6 text-sm sm:grid-cols-3 sm:gap-6">
+              <div className="flex items-start gap-2.5">
                 <Calendar
-                  className="size-4 text-amber-400"
+                  className="mt-0.5 size-4 shrink-0 text-brand"
                   aria-hidden="true"
                 />
-                {event.dayOfWeek}, {event.displayDate}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Clock className="size-4 text-amber-400" aria-hidden="true" />
-                Doors {event.doorsTime}, Show {event.showTime}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <MapPin className="size-4 text-amber-400" aria-hidden="true" />
-                {event.venueName}, {event.city}
-              </span>
-            </div>
+                <div>
+                  <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                    Date
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {event.dayOfWeek}, {event.displayDate}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Clock
+                  className="mt-0.5 size-4 shrink-0 text-brand"
+                  aria-hidden="true"
+                />
+                <div>
+                  <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                    Doors / Show
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {event.doorsTime} / {event.showTime}
+                  </dd>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <MapPin
+                  className="mt-0.5 size-4 shrink-0 text-brand"
+                  aria-hidden="true"
+                />
+                <div>
+                  <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                    Venue
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {event.venueName}
+                  </dd>
+                  <dd className="text-xs text-muted-foreground">
+                    {event.city}
+                  </dd>
+                </div>
+              </div>
+            </dl>
           </div>
         </div>
       </section>
