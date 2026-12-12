@@ -168,11 +168,95 @@ export default function BookingResultPage() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto py-12">
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <Skeleton className="h-64 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
+      <div
+        className="container mx-auto py-10 lg:py-12"
+        aria-busy="true"
+        aria-label="Loading booking details"
+      >
+        <Skeleton className="h-4 w-24" />
+
+        {/* Status Header Banner Skeleton */}
+        <div className="mt-5 rounded-xl border border-border bg-card p-6 sm:p-7">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3.5">
+              <Skeleton className="mt-0.5 size-6 shrink-0 rounded-full" />
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Skeleton className="h-7 w-56" />
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-96 max-w-full" />
+                <Skeleton className="h-3.5 w-60" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 rounded-lg border border-border bg-background px-4 py-2.5 sm:text-right">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-5 w-36" />
+            </div>
+          </div>
+        </div>
+
+        {/* Details Grid Skeleton */}
+        <div className="mt-6 grid gap-6 md:grid-cols-12">
+          <Card className="md:col-span-7">
+            <CardHeader>
+              <Skeleton className="h-5 w-36" />
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="divide-y divide-border rounded-lg border border-border">
+                {[0, 1].map((index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between gap-4 px-4 py-3"
+                  >
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-2.5">
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-4 w-14" />
+                </div>
+                <Separator />
+                <div className="flex justify-between pt-1">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-6 w-24" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-6 md:col-span-5">
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-5 w-28" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Skeleton className="h-4 w-56" />
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-4 w-44" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-5 w-40" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-4 w-52" />
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     )

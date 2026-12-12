@@ -27,6 +27,7 @@ import {
 } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
+import { Separator } from "@workspace/ui/components/separator"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 import type {
@@ -83,6 +84,135 @@ const OUTCOME_OPTIONS: {
     Icon: XCircle,
   },
 ]
+
+function CheckoutLoadingSkeleton() {
+  return (
+    <div
+      className="container mx-auto py-10 lg:py-12"
+      aria-busy="true"
+      aria-label="Loading checkout"
+    >
+      <div className="mb-8 space-y-3">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+
+      <div className="grid items-start gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7 xl:col-span-8">
+          {/* Selected Tickets Card Skeleton */}
+          <Card>
+            <CardHeader className="space-y-2">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-3.5 w-72 max-w-full" />
+            </CardHeader>
+            <CardContent>
+              <div className="divide-y divide-border rounded-lg border border-border">
+                {[0, 1].map((index) => (
+                  <div
+                    key={index}
+                    className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-3.5 w-56" />
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <Skeleton className="h-8 w-24 rounded-lg" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Attendee Details Card Skeleton */}
+          <Card>
+            <CardHeader className="space-y-2">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-3.5 w-64 max-w-full" />
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-10 w-full rounded-md" />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Payment Simulation Card Skeleton */}
+          <Card>
+            <CardHeader className="space-y-2">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-3.5 w-80 max-w-full" />
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[0, 1, 2].map((index) => (
+                  <div
+                    key={index}
+                    className="space-y-2 rounded-lg border border-border p-3.5"
+                  >
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-4/5" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Summary Sidebar Skeleton */}
+        <div className="lg:col-span-5 xl:col-span-4">
+          <Card>
+            <CardHeader className="space-y-2.5 pb-4">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-4 w-52" />
+              <Skeleton className="h-3.5 w-44" />
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <Separator />
+              <div className="space-y-3">
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+              </div>
+              <Separator />
+              <div className="space-y-2.5">
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+                <div className="flex justify-between">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-6 w-20" />
+                </div>
+              </div>
+              <Skeleton className="h-11 w-full rounded-lg" />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function CheckoutContent() {
   const router = useRouter()
@@ -315,20 +445,7 @@ function CheckoutContent() {
   }
 
   if (!isHydrated || isLoadingEvent) {
-    return (
-      <div className="container mx-auto py-12">
-        <Skeleton className="h-8 w-48" />
-        <div className="mt-8 grid gap-8 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
-            <Skeleton className="h-56 w-full rounded-xl" />
-            <Skeleton className="h-64 w-full rounded-xl" />
-          </div>
-          <div className="lg:col-span-5">
-            <Skeleton className="h-80 w-full rounded-xl" />
-          </div>
-        </div>
-      </div>
-    )
+    return <CheckoutLoadingSkeleton />
   }
 
   if (eventLoadError || !event) {
@@ -762,22 +879,7 @@ function CheckoutContent() {
 
 export default function CheckoutPage() {
   return (
-    <React.Suspense
-      fallback={
-        <div className="container mx-auto py-12">
-          <Skeleton className="h-8 w-48" />
-          <div className="mt-8 grid gap-8 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-7">
-              <Skeleton className="h-56 w-full rounded-xl" />
-              <Skeleton className="h-64 w-full rounded-xl" />
-            </div>
-            <div className="lg:col-span-5">
-              <Skeleton className="h-80 w-full rounded-xl" />
-            </div>
-          </div>
-        </div>
-      }
-    >
+    <React.Suspense fallback={<CheckoutLoadingSkeleton />}>
       <CheckoutContent />
     </React.Suspense>
   )

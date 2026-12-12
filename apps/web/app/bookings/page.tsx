@@ -132,10 +132,39 @@ export default function MyBookingsPage() {
 
       {/* Loading State */}
       {isLoading ? (
-        <div className="mt-6 space-y-4">
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="h-32 w-full rounded-xl" />
+        <div
+          className="mt-6 space-y-4"
+          aria-busy="true"
+          aria-label="Loading bookings"
+        >
+          {[0, 1, 2].map((index) => (
+            <Card key={index}>
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-6 w-64 max-w-full" />
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      <Skeleton className="h-3.5 w-44" />
+                      <Skeleton className="h-3.5 w-40" />
+                    </div>
+                    <Skeleton className="h-4 w-52" />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 border-t border-border pt-4 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                    <div className="space-y-1.5 sm:text-right">
+                      <Skeleton className="h-3 w-10 sm:ml-auto" />
+                      <Skeleton className="h-6 w-20" />
+                    </div>
+                    <Skeleton className="h-9 w-28 rounded-lg" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       ) : errorMessage ? (
         /* Error State */
