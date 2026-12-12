@@ -83,3 +83,76 @@ export const cartStorageSchema = z.object({
   quantities: ticketQuantitiesSchema.partial().optional(),
 })
 export type CartStorage = z.infer<typeof cartStorageSchema>
+
+export const apiBookingStatusSchema = z.enum([
+  "PENDING",
+  "CONFIRMED",
+  "FAILED",
+  "EXPIRED",
+])
+export type ApiBookingStatus = z.infer<typeof apiBookingStatusSchema>
+
+export const idempotencyKeyHeaderSchema = z
+  .string()
+  .trim()
+  .min(1, "Idempotency-Key header is required")
+  .max(255, "Idempotency-Key header must be at most 255 characters")
+
+export const createBookingItemSchema = z.strictObject({
+  ticketTypeId: z.string().trim().min(1, "ticketTypeId is required"),
+  quantity: z
+    .number()
+    .int("quantity must be an integer")
+    .positive("quantity must be greater than 0")
+    .max(50, "quantity cannot exceed 50 per ticket type"),
+})
+export type CreateBookingItemInput = z.infer<typeof createBookingItemSchema>
+
+export const createBookingSchema = z.strictObject({
+  eventId: z.string().trim().min(1, "eventId is required"),
+  customerName: z
+    .string()
+    .trim()
+    .min(2, "customerName must be at least 2 characters")
+    .max(120, "customerName must be at most 120 characters"),
+  customerEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(EMAIL_PATTERN, "customerEmail must be a valid email address"),
+  items: z
+    .array(createBookingItemSchema)
+    .min(1, "At least one ticket item is required")
+    .refine(
+      (items) =>
+        new Set(items.map((item) => item.ticketTypeId)).size === items.length,
+      {
+        message: "Duplicate ticketTypeId values are not allowed",
+      }
+    ),
+})
+export type CreateBookingInput = z.infer<typeof createBookingSchema>
+
+export const bookingResponseItemSchema = z.object({
+  id: z.string(),
+  ticketTypeId: z.string(),
+  ticketTypeName: z.string(),
+  quantity: z.number().int().positive(),
+  unitPrice: z.number().int().positive(),
+  subtotal: z.number().int().positive(),
+})
+export type BookingResponseItem = z.infer<typeof bookingResponseItemSchema>
+
+export const bookingResponseSchema = z.object({
+  id: z.string(),
+  bookingReference: z.string(),
+  status: apiBookingStatusSchema,
+  eventId: z.string(),
+  customerName: z.string(),
+  customerEmail: z.string(),
+  totalAmount: z.number().int().positive(),
+  expiresAt: z.union([z.date(), z.string()]).nullable(),
+  createdAt: z.union([z.date(), z.string()]),
+  items: z.array(bookingResponseItemSchema),
+})
+export type BookingResponse = z.infer<typeof bookingResponseSchema>
