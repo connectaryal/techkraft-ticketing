@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Check, Sparkles } from "lucide-react"
+import { Check } from "lucide-react"
 import { cn } from "@workspace/ui/lib/utils"
 import { formatCurrency } from "@/lib/mock-data"
 import type { ConcertEvent, TicketQuantities, TicketTierId } from "@workspace/shared"
@@ -78,10 +78,6 @@ export function VenueZoneMap({
     () => new Map(event.tiers.map((tier) => [tier.id, tier])),
     [event.tiers]
   )
-
-  const activePreviewTier = hoveredTierId
-    ? tiersById.get(hoveredTierId)
-    : undefined
 
   function handleKeyDown(
     eventKey: React.KeyboardEvent<SVGGElement>,
@@ -400,22 +396,6 @@ export function VenueZoneMap({
                 </button>
               )
             })}
-          </div>
-
-          <div className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
-            {activePreviewTier ? (
-              <>
-                <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
-                <span>
-                  <strong className="font-medium text-foreground">
-                    {activePreviewTier.name}:
-                  </strong>{" "}
-                  {activePreviewTier.sectionLabel}
-                </span>
-              </>
-            ) : (
-              <span>Hover or click any zone to inspect</span>
-            )}
           </div>
         </div>
       </div>
