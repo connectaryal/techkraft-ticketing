@@ -1,19 +1,21 @@
-import { existsSync } from 'node:fs';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-
-// Load apps/api/.env when present; real environment variables take precedence.
-if (existsSync('.env')) {
-  process.loadEnvFile('.env');
-}
-
-const DEFAULT_PORT = 4000;
-const DEFAULT_WEB_ORIGIN = 'http://localhost:3000';
+import { API_GLOBAL_PREFIX, configureApp } from './app.setup.js';
+import { getEnvConfig } from './config/env.js';
 
 async function bootstrap() {
+  const config = getEnvConfig();
   const app = await NestFactory.create(AppModule);
-  app.enableCors({ origin: process.env.WEB_ORIGIN ?? DEFAULT_WEB_ORIGIN });
-  app.enableShutdownHooks();
-  await app.listen(process.env.PORT ?? DEFAULT_PORT);
+
+  configureApp(app, config);
+
+  await app.listen(config.port);
+
+  const logger = new Logger('Bootstrap');
+  logger.log(
+    `TechKraft Ticketing API listening on http://localhost:${config.port}/${API_GLOBAL_PREFIX} (${config.nodeEnv})`,
+  );
 }
+
 await bootstrap();

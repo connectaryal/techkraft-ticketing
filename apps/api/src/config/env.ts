@@ -1,0 +1,65 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export interface AppEnvConfig {
+  nodeEnv: 'development' | 'production' | 'test';
+  port: number;
+  webUrl: string;
+  databaseUrl: string;
+}
+
+const DEFAULT_PORT = 3001;
+const DEFAULT_WEB_URL = 'http://localhost:3000';
+const VALID_NODE_ENVS = new Set(['development', 'production', 'test']);
+
+let envLoaded = false;
+
+export function loadEnvFileIfPresent(): void {
+  if (envLoaded) {
+    return;
+  }
+  envLoaded = true;
+  const envPath = resolve(process.cwd(), '.env');
+  if (existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+  }
+}
+
+export function getEnvConfig(): AppEnvConfig {
+  loadEnvFileIfPresent();
+
+  const rawNodeEnv = process.env.NODE_ENV ?? 'development';
+  if (!VALID_NODE_ENVS.has(rawNodeEnv)) {
+    throw new Error(
+      `Invalid NODE_ENV "${rawNodeEnv}". Expected development, production, or test.`,
+    );
+  }
+
+  const rawPort = process.env.PORT;
+  const port = rawPort ? Number(rawPort) : DEFAULT_PORT;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(
+      `Invalid PORT "${rawPort}". Expected an integer between 1 and 65535.`,
+    );
+  }
+
+  const webUrl =
+    process.env.WEB_URL ?? process.env.WEB_ORIGIN ?? DEFAULT_WEB_URL;
+  try {
+    new URL(webUrl);
+  } catch {
+    throw new Error(`Invalid WEB_URL "${webUrl}". Expected a valid URL.`);
+  }
+
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl || !databaseUrl.trim()) {
+    throw new Error('DATABASE_URL environment variable is required.');
+  }
+
+  return {
+    nodeEnv: rawNodeEnv as AppEnvConfig['nodeEnv'],
+    port,
+    webUrl,
+    databaseUrl,
+  };
+}

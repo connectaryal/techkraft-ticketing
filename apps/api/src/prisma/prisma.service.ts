@@ -1,18 +1,31 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient, PrismaPg } from '@workspace/db';
+import { getEnvConfig } from '../config/env.js';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   constructor() {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) {
-      throw new Error('DATABASE_URL environment variable is not set.');
-    }
-    // The pg pool connects lazily on the first query.
-    super({ adapter: new PrismaPg({ connectionString }) });
+    const { databaseUrl } = getEnvConfig();
+    super({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  }
+
+  async onModuleInit(): Promise<void> {
+    await this.$connect();
   }
 
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
+  }
+
+  async checkConnection(): Promise<boolean> {
+    try {
+      await this.$queryRaw`SELECT 1`;
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
