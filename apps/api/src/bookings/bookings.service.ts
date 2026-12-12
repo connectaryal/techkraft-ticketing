@@ -5,13 +5,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { BookingStatus, EventStatus, Prisma } from '@workspace/db';
-import type { BookingResponse, CreateBookingInput } from '@workspace/shared';
+import type {
+  BookingResponse,
+  CreateBookingInput,
+  SimulatePaymentInput,
+} from '@workspace/shared';
+import { getEnvConfig } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  calculateExpiresAt,
   computeRequestHash,
   generateBookingReference,
+  isBookingExpired,
   normalizeCreateBookingInput,
-  RESERVATION_TTL_MS,
+  resolvePaymentTargetStatus,
 } from './booking.helpers.js';
 
 interface LockedTicketTypeRow {
@@ -24,6 +31,24 @@ interface LockedTicketTypeRow {
   reservedQuantity: number;
   soldQuantity: number;
 }
+
+interface LockedBookingRow {
+  id: string;
+  status: BookingStatus;
+  expiresAt: Date | null;
+}
+
+export interface ExpireBookingsOptions {
+  now?: Date;
+  batchSize?: number;
+}
+
+export interface ExpireBookingsResult {
+  expiredCount: number;
+  expiredBookingIds: string[];
+}
+
+const DEFAULT_EXPIRATION_BATCH_SIZE = 100;
 
 const BOOKING_WITH_ITEMS_SELECT = {
   id: true,
@@ -185,7 +210,11 @@ export class BookingsService {
           }
 
           // 7. Create PENDING booking + price-snapshotted booking items atomically.
-          const expiresAt = new Date(Date.now() + RESERVATION_TTL_MS);
+          const { reservationExpirationSeconds } = getEnvConfig();
+          const expiresAt = calculateExpiresAt(
+            new Date(),
+            reservationExpirationSeconds,
+          );
           const created = await tx.booking.create({
             data: {
               bookingReference: generateBookingReference(),
@@ -224,6 +253,204 @@ export class BookingsService {
         }
       }
       throw error;
+    }
+  }
+
+  async payBooking(
+    bookingId: string,
+    input: SimulatePaymentInput,
+  ): Promise<BookingResponse> {
+    // Evaluate simulated payment outside any database transaction so no external
+    // payment work is ever performed while holding row-level database locks.
+    const targetStatus = resolvePaymentTargetStatus(input.outcome);
+    const now = new Date();
+
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        // Lock the booking row first so payment and expiration cannot both win.
+        const lockedRows = await tx.$queryRaw<LockedBookingRow[]>`
+          SELECT "id", "status", "expiresAt"
+          FROM "bookings"
+          WHERE "id" = ${bookingId}
+          FOR UPDATE
+        `;
+
+        const booking = lockedRows[0];
+        if (!booking) {
+          throw new NotFoundException(`Booking "${bookingId}" was not found.`);
+        }
+
+        if (booking.status !== BookingStatus.PENDING) {
+          throw new ConflictException(
+            `Booking "${bookingId}" cannot be paid because its status is ${booking.status}.`,
+          );
+        }
+
+        // If the reservation hold has already elapsed, finalize expiration atomically
+        // and release reserved inventory once before rejecting payment.
+        if (isBookingExpired(booking.expiresAt, now)) {
+          await this.applyInventoryTransition(
+            tx,
+            booking.id,
+            BookingStatus.EXPIRED,
+          );
+          await tx.booking.update({
+            where: { id: booking.id },
+            data: { status: BookingStatus.EXPIRED },
+          });
+          return { kind: 'expired' as const };
+        }
+
+        await this.applyInventoryTransition(tx, booking.id, targetStatus);
+
+        const updated = await tx.booking.update({
+          where: { id: booking.id },
+          data: { status: targetStatus },
+          select: BOOKING_WITH_ITEMS_SELECT,
+        });
+
+        return {
+          kind: 'updated' as const,
+          booking: this.toBookingResponse(updated),
+        };
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
+    );
+
+    if (result.kind === 'expired') {
+      throw new ConflictException(
+        `Booking "${bookingId}" has expired and can no longer be paid.`,
+      );
+    }
+
+    return result.booking;
+  }
+
+  async expireExpiredBookings(
+    options: ExpireBookingsOptions = {},
+  ): Promise<ExpireBookingsResult> {
+    const now = options.now ?? new Date();
+    const batchSize = options.batchSize ?? DEFAULT_EXPIRATION_BATCH_SIZE;
+
+    const candidates = await this.prisma.booking.findMany({
+      where: {
+        status: BookingStatus.PENDING,
+        expiresAt: { lte: now },
+      },
+      select: { id: true },
+      orderBy: { expiresAt: 'asc' },
+      take: batchSize,
+    });
+
+    const expiredBookingIds: string[] = [];
+
+    for (const candidate of candidates) {
+      const expired = await this.expireSingleBooking(candidate.id, now);
+      if (expired) {
+        expiredBookingIds.push(candidate.id);
+      }
+    }
+
+    return {
+      expiredCount: expiredBookingIds.length,
+      expiredBookingIds,
+    };
+  }
+
+  private async expireSingleBooking(
+    bookingId: string,
+    now: Date,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const lockedRows = await tx.$queryRaw<LockedBookingRow[]>`
+          SELECT "id", "status", "expiresAt"
+          FROM "bookings"
+          WHERE "id" = ${bookingId}
+          FOR UPDATE
+        `;
+
+        const booking = lockedRows[0];
+        if (!booking) {
+          return false;
+        }
+
+        if (booking.status !== BookingStatus.PENDING) {
+          return false;
+        }
+
+        if (!isBookingExpired(booking.expiresAt, now)) {
+          return false;
+        }
+
+        await this.applyInventoryTransition(
+          tx,
+          booking.id,
+          BookingStatus.EXPIRED,
+        );
+
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: { status: BookingStatus.EXPIRED },
+        });
+
+        return true;
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
+    );
+  }
+
+  private async applyInventoryTransition(
+    tx: Prisma.TransactionClient,
+    bookingId: string,
+    targetStatus: 'CONFIRMED' | 'FAILED' | 'EXPIRED',
+  ): Promise<void> {
+    const items = await tx.bookingItem.findMany({
+      where: { bookingId },
+      select: {
+        ticketTypeId: true,
+        quantity: true,
+      },
+      orderBy: {
+        ticketTypeId: 'asc',
+      },
+    });
+
+    if (items.length === 0) {
+      return;
+    }
+
+    const ticketTypeIds = items.map((item) => item.ticketTypeId);
+    await tx.$queryRaw`
+      SELECT "id"
+      FROM "ticket_types"
+      WHERE "id" = ANY(${ticketTypeIds}::text[])
+      ORDER BY "id" ASC
+      FOR UPDATE
+    `;
+
+    for (const item of items) {
+      if (targetStatus === BookingStatus.CONFIRMED) {
+        await tx.ticketType.update({
+          where: { id: item.ticketTypeId },
+          data: {
+            reservedQuantity: { decrement: item.quantity },
+            soldQuantity: { increment: item.quantity },
+          },
+        });
+      } else {
+        await tx.ticketType.update({
+          where: { id: item.ticketTypeId },
+          data: {
+            reservedQuantity: { decrement: item.quantity },
+            availableQuantity: { increment: item.quantity },
+          },
+        });
+      }
     }
   }
 

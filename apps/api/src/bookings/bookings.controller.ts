@@ -3,17 +3,23 @@ import {
   Body,
   Controller,
   Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
   Post,
 } from '@nestjs/common';
 import {
   createBookingSchema,
   idempotencyKeyHeaderSchema,
+  simulatePaymentSchema,
   type BookingResponse,
   type CreateBookingInput,
+  type SimulatePaymentInput,
 } from '@workspace/shared';
+import { API_ROUTES } from '../common/constants/route.js';
 import { BookingsService } from './bookings.service.js';
 
-@Controller('bookings')
+@Controller(API_ROUTES.BOOKINGS.BASE)
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
@@ -31,5 +37,14 @@ export class BookingsController {
     }
 
     return this.bookingsService.createBooking(body, parsedKey.data);
+  }
+
+  @Post(API_ROUTES.BOOKINGS.PAY)
+  @HttpCode(HttpStatus.OK)
+  pay(
+    @Param('id') id: string,
+    @Body({ schema: simulatePaymentSchema }) body: SimulatePaymentInput,
+  ): Promise<BookingResponse> {
+    return this.bookingsService.payBooking(id, body);
   }
 }

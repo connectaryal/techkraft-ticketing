@@ -109,9 +109,9 @@ All endpoints are served under the global prefix `/api/v1`:
 - `GET /api/v1/events` — list events with ticket summaries.
 - `GET /api/v1/events/:slug` — event details and real-time ticket category availability.
 - `POST /api/v1/bookings` — create an idempotent, atomic `PENDING` booking reservation.
+- `POST /api/v1/bookings/:id/pay` — simulate payment (`SUCCESS` or `FAILURE`) to transition a locked `PENDING` booking to `CONFIRMED` (`reserved` → `sold`) or `FAILED` (`reserved` → `available`).
 - `GET /api/v1/bookings/:id` — fetch single booking details and status.
 - `GET /api/v1/bookings` — list booking history.
-- Payment simulation endpoint(s) — finalize a `PENDING` booking as `CONFIRMED` or `FAILED`.
 
 Follow consistent HTTP status codes and meaningful error responses.
 

@@ -2,14 +2,14 @@
 
 This document tracks the active implementation phase, feature completion status, active work, and verified roadmap for **TechKraft Ticket Booking (TechKraft Live)**. Update this file only after verifying actual repository changes.
 
-**Last updated:** 2026-12-12 — Completed Step 7 audit and real PostgreSQL verification of `POST /api/v1/bookings` (atomic multi-category reservation, deterministic `SELECT ... FOR UPDATE` locking, server-side integer-cent pricing, and database-backed idempotency).
+**Last updated:** 2026-12-12 — Completed Step 8 (Payment Simulation & Reservation Expiration): implemented `POST /api/v1/bookings/:id/pay`, configurable reservation expiration (`RESERVATION_EXPIRATION_SECONDS`, `EXPIRATION_SWEEP_INTERVAL_MS`), `BookingExpirationScheduler`, row-locked single terminal transitions (`PENDING` → `CONFIRMED` / `FAILED` / `EXPIRED`), unit tests, and real PostgreSQL integration/concurrency tests.
 
 ---
 
 ## Current Phase
 
-- **Phase:** Step 7 Complete — Booking Creation & Inventory Reservation Verified
-- **Current Goal:** Step 7 (`POST /api/v1/bookings`) is verified against PostgreSQL with unit, integration, idempotency, and concurrency tests. Ready for Step 8 (Payment Simulation & Reservation Expiration) upon approval.
+- **Phase:** Step 8 Complete — Payment Simulation & Booking Lifecycle Verified
+- **Current Goal:** Step 8 (`POST /api/v1/bookings/:id/pay` and race-safe reservation expiration) is verified against PostgreSQL with unit, integration, and concurrency tests. Ready for Step 9 (Frontend API Integration) upon approval.
 
 ---
 
@@ -17,7 +17,7 @@ This document tracks the active implementation phase, feature completion status,
 
 | Unit / Feature                         | Claimed By | Branch / Scope                                       | Status         |
 | -------------------------------------- | ---------- | ---------------------------------------------------- | -------------- |
-| Booking Creation & Inventory Locking   | Audit      | `main` (`apps/api/src/bookings`, `packages/shared`)  | ✅ Verified    |
+| Payment Simulation & Booking Lifecycle | Step 8     | `main` (`apps/api/src/bookings`, `packages/shared`)  | ✅ Verified    |
 
 ---
 
@@ -58,11 +58,11 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 
 | Feature                                      | Status         | Notes                                                                                                  |
 | -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
-| `POST /api/v1/bookings` (Atomic Reservation) | ✅ Complete    | Verified `BookingsModule`, deterministic `SELECT ... FOR UPDATE` locking, server-side pricing snapshots, DB-backed idempotency, `booking.helpers.spec.ts` (4 tests), and `bookings.e2e-spec.ts` (14 PostgreSQL integration/concurrency tests) |
+| `POST /api/v1/bookings` (Atomic Reservation) | ✅ Complete    | Verified `BookingsModule`, deterministic `SELECT ... FOR UPDATE` locking, server-side pricing snapshots, DB-backed idempotency, configurable `RESERVATION_EXPIRATION_SECONDS` |
 | `GET /api/v1/bookings` & `/bookings/:id`     | ❌ Planned     | Booking lookup and history endpoints not yet added to `BookingsController`                             |
-| Payment Simulation (`CONFIRMED` / `FAILED`)  | ❌ Planned     | Locked booking transition (`reserved` → `sold` or `reserved` → `available`)                            |
-| Reservation Expiration & Worker/Scheduler    | ❌ Planned     | Automatic `PENDING` → `EXPIRED` release with double-release prevention                                 |
-| Concurrent Finalization vs Expiration Tests  | ❌ Planned     | Real PostgreSQL race-condition tests for single terminal transition                                    |
+| Payment Simulation (`CONFIRMED` / `FAILED`)  | ✅ Complete    | `POST /api/v1/bookings/:id/pay` with strict `simulatePaymentSchema`, booking + ticket-type row locks (`reserved` → `sold` or `reserved` → `available`), rejects client prices/totals |
+| Reservation Expiration & Worker/Scheduler    | ✅ Complete    | `BookingsService.expireExpiredBookings()` + `BookingExpirationScheduler` (`EXPIRATION_SWEEP_INTERVAL_MS`), safe repeated sweeps and lazy expiration on overdue payment attempts |
+| Concurrent Finalization vs Expiration Tests  | ✅ Complete    | Verified with `booking.helpers.spec.ts` (5 unit tests) and `bookings-lifecycle.e2e-spec.ts` (10 PostgreSQL integration/concurrency tests covering payment vs expiration & concurrent payments) |
 
 ### 5. Integration, Testing & Submission
 

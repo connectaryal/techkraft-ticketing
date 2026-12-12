@@ -3,9 +3,10 @@ import type {
   DatabaseHealthResponse,
   HealthResponse,
 } from '@workspace/shared';
+import { API_ROUTES } from '../common/constants/route.js';
 import { HealthService } from './health.service.js';
 
-@Controller('health')
+@Controller(API_ROUTES.HEALTH.BASE)
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
@@ -14,7 +15,7 @@ export class HealthController {
     return this.healthService.getHealth();
   }
 
-  @Get('db')
+  @Get(API_ROUTES.HEALTH.DB)
   async getDatabaseHealth(): Promise<DatabaseHealthResponse> {
     const result = await this.healthService.getDatabaseHealth();
     if (result.status !== 'ok') {

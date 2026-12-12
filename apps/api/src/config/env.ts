@@ -6,10 +6,14 @@ export interface AppEnvConfig {
   port: number;
   webUrl: string;
   databaseUrl: string;
+  reservationExpirationSeconds: number;
+  expirationSweepIntervalMs: number;
 }
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_WEB_URL = 'http://localhost:3000';
+const DEFAULT_RESERVATION_EXPIRATION_SECONDS = 900;
+const DEFAULT_EXPIRATION_SWEEP_INTERVAL_MS = 30_000;
 const VALID_NODE_ENVS = new Set(['development', 'production', 'test']);
 
 let envLoaded = false;
@@ -56,10 +60,39 @@ export function getEnvConfig(): AppEnvConfig {
     throw new Error('DATABASE_URL environment variable is required.');
   }
 
+  const rawReservationExpirationSeconds =
+    process.env.RESERVATION_EXPIRATION_SECONDS;
+  const reservationExpirationSeconds = rawReservationExpirationSeconds
+    ? Number(rawReservationExpirationSeconds)
+    : DEFAULT_RESERVATION_EXPIRATION_SECONDS;
+  if (
+    !Number.isInteger(reservationExpirationSeconds) ||
+    reservationExpirationSeconds < 1
+  ) {
+    throw new Error(
+      `Invalid RESERVATION_EXPIRATION_SECONDS "${rawReservationExpirationSeconds}". Expected a positive integer.`,
+    );
+  }
+
+  const rawExpirationSweepIntervalMs = process.env.EXPIRATION_SWEEP_INTERVAL_MS;
+  const expirationSweepIntervalMs = rawExpirationSweepIntervalMs
+    ? Number(rawExpirationSweepIntervalMs)
+    : DEFAULT_EXPIRATION_SWEEP_INTERVAL_MS;
+  if (
+    !Number.isInteger(expirationSweepIntervalMs) ||
+    expirationSweepIntervalMs < 100
+  ) {
+    throw new Error(
+      `Invalid EXPIRATION_SWEEP_INTERVAL_MS "${rawExpirationSweepIntervalMs}". Expected an integer of at least 100.`,
+    );
+  }
+
   return {
     nodeEnv: rawNodeEnv as AppEnvConfig['nodeEnv'],
     port,
     webUrl,
     databaseUrl,
+    reservationExpirationSeconds,
+    expirationSweepIntervalMs,
   };
 }

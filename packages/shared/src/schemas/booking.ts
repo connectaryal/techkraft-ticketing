@@ -156,3 +156,13 @@ export const bookingResponseSchema = z.object({
   items: z.array(bookingResponseItemSchema),
 })
 export type BookingResponse = z.infer<typeof bookingResponseSchema>
+
+export const paymentSimulationOutcomeSchema = z.enum(["SUCCESS", "FAILURE"])
+export type PaymentSimulationOutcome = z.infer<
+  typeof paymentSimulationOutcomeSchema
+>
+
+export const simulatePaymentSchema = z.strictObject({
+  outcome: paymentSimulationOutcomeSchema,
+})
+export type SimulatePaymentInput = z.infer<typeof simulatePaymentSchema>
