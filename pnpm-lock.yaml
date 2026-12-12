@@ -44,12 +44,6 @@ importers:
       '@workspace/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      class-transformer:
-        specifier: ^0.5.1
-        version: 0.5.1
-      class-validator:
-        specifier: ^0.15.1
-        version: 0.15.1
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -6495,7 +6489,8 @@ snapshots:
 
   '@types/validate-npm-package-name@4.0.2': {}
 
-  '@types/validator@13.15.11': {}
+  '@types/validator@13.15.11':
+    optional: true
 
   '@visx/curve@4.0.1-alpha.0':
     dependencies:
@@ -6823,13 +6818,15 @@ snapshots:
     dependencies:
       readdirp: 5.1.1
 
-  class-transformer@0.5.1: {}
+  class-transformer@0.5.1:
+    optional: true
 
   class-validator@0.15.1:
     dependencies:
       '@types/validator': 13.15.11
       libphonenumber-js: 1.13.18
       validator: 13.15.35
+    optional: true
 
   class-variance-authority@0.7.1:
     dependencies:
@@ -7718,7 +7715,8 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
-  libphonenumber-js@1.13.18: {}
+  libphonenumber-js@1.13.18:
+    optional: true
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -8803,7 +8801,8 @@ snapshots:
 
   validate-npm-package-name@7.0.2: {}
 
-  validator@13.15.35: {}
+  validator@13.15.35:
+    optional: true
 
   vary@1.1.2: {}
 

@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import { INestApplication, StandardSchemaValidationPipe, ValidationPipe, VersioningType } from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import type { AppEnvConfig } from './config/env.js';
 
@@ -31,6 +31,8 @@ export function configureApp(
       },
     }),
   );
+
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
 
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableShutdownHooks();

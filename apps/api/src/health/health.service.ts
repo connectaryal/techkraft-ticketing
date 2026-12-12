@@ -1,20 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type {
+  DatabaseHealthResponse,
+  HealthResponse,
+} from '@workspace/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const API_SERVICE_NAME = 'techkraft-ticketing-api';
-
-export interface HealthResponse {
-  status: 'ok';
-  service: string;
-  timestamp: string;
-}
-
-export interface DatabaseHealthResponse {
-  status: 'ok' | 'error';
-  service: string;
-  database: 'connected' | 'disconnected';
-  timestamp: string;
-}
 
 @Injectable()
 export class HealthService {
