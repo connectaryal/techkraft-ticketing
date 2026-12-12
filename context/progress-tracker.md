@@ -2,22 +2,22 @@
 
 This document tracks the active implementation phase, feature completion status, active work, and verified roadmap for **TechKraft Ticket Booking (TechKraft Live)**. Update this file only after verifying actual repository changes.
 
-**Last updated:** 2026-12-12 — Completed Step 9 (Frontend and Backend Integration): added centralized typed API client (`apps/web/lib/api-client.ts`), added read-only `GET /api/v1/bookings` & `GET /api/v1/bookings/:id` endpoints with event metadata, and integrated `/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, and `/bookings` against the live NestJS + PostgreSQL API.
+**Last updated:** 2026-12-12 — Completed Step 10 (End-to-End Testing and Reliability Verification): added backend unit tests (`apps/api/src/bookings/booking.helpers.spec.ts`), PostgreSQL integration/concurrency/lifecycle tests (`apps/api/test/bookings.e2e-spec.ts`), frontend reliability unit tests (`apps/web/lib/frontend-reliability.spec.ts`), verified live full-stack SSR + API customer journey, ran quality gates (`format`, `typecheck`, `lint`, `test`, `test:e2e`, `build`, Prisma checks), and captured a local API performance baseline.
 
 ---
 
 ## Current Phase
 
-- **Phase:** Step 9 Complete — Frontend & Backend Integration Verified
-- **Current Goal:** All frontend pages (`/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, `/bookings`) are integrated with the NestJS `/api/v1` API with loading, empty, and error states, idempotency keys, and server-calculated totals. Ready for Step 10 (Testing, Documentation & Submission) upon approval.
+- **Phase:** Step 10 Complete — End-to-End Testing & Reliability Verification
+- **Current Goal:** Backend reliability, PostgreSQL concurrency/idempotency/lifecycle guarantees, frontend validation/error-handling unit tests, live SSR + API customer journey, quality gates, and local performance baseline are verified. Live Chrome UI visual/keyboard automation was blocked by missing Chrome remote debugging (`DevToolsActivePort`). Awaiting approval before final submission docs or deployment work.
 
 ---
 
 ## Active Claims (In Progress)
 
-| Unit / Feature                         | Claimed By | Branch / Scope                                                  | Status         |
-| -------------------------------------- | ---------- | --------------------------------------------------------------- | -------------- |
-| Frontend & Backend API Integration     | Step 9     | `main` (`apps/web`, `apps/api/src/bookings`, `packages/shared`) | ✅ Verified    |
+| Unit / Feature                               | Claimed By | Branch / Scope                                                              | Status      |
+| -------------------------------------------- | ---------- | --------------------------------------------------------------------------- | ----------- |
+| End-to-End Testing & Reliability Verification | Step 10   | `main` (`apps/api/src/bookings`, `apps/api/test`, `apps/web/lib`, `README.md`, `context/progress-tracker.md`) | ✅ Verified |
 
 ---
 
@@ -62,16 +62,17 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 | `GET /api/v1/bookings` & `/bookings/:id`     | ✅ Complete    | Read-only booking history and single-booking lookup returning authoritative state and event summary    |
 | Payment Simulation (`CONFIRMED` / `FAILED`)  | ✅ Complete    | `POST /api/v1/bookings/:id/pay` with strict `simulatePaymentSchema`, booking + ticket-type row locks (`reserved` → `sold` or `reserved` → `available`), rejects client prices/totals |
 | Reservation Expiration & Worker/Scheduler    | ✅ Complete    | `BookingsService.expireExpiredBookings()` + `BookingExpirationScheduler` (`EXPIRATION_SWEEP_INTERVAL_MS`), safe repeated sweeps and lazy expiration on overdue payment attempts |
-| Concurrent Finalization vs Expiration Tests  | ✅ Complete    | Verified with `booking.helpers.spec.ts` (5 unit tests) and `bookings-lifecycle.e2e-spec.ts` (10 PostgreSQL integration/concurrency tests covering payment vs expiration & concurrent payments) |
+| Concurrent Finalization vs Expiration Tests  | ✅ Complete    | Verified with `apps/api/src/bookings/booking.helpers.spec.ts` (5 unit tests) and `apps/api/test/bookings.e2e-spec.ts` (16 PostgreSQL integration/concurrency/lifecycle tests) |
 
 ### 5. Integration, Testing & Submission
 
 | Feature                                    | Status      | Notes                                                                                     |
 | ------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------- |
 | Frontend ↔ Backend API Integration         | ✅ Complete | Live `/api/v1` integration across `/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, and `/bookings` |
-| Full Test Suite Verification               | ❌ Planned  | Unit, API integration, PostgreSQL concurrency/idempotency/lifecycle, and frontend tests   |
-| Quality Gates (`lint`, `typecheck`, `build`) | ❌ Planned  | Final full-monorepo verification after integration                                        |
-| Submission Docs (`README`, Architecture, Scaling) | ❌ Planned | Setup guide, API/DB docs, architectural tradeoffs, scaling & performance discussion       |
+| Full Test Suite Verification               | ✅ Complete | 6 API unit tests, 17 PostgreSQL E2E/concurrency tests, 10 web reliability unit tests, plus live SSR + API customer journey verification (interactive Chrome DevTools check pending remote debugging) |
+| Quality Gates (`lint`, `typecheck`, `build`) | ✅ Complete | Verified `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm --filter api test:e2e`, `pnpm build`, and Prisma schema/migration checks |
+| Local API Performance Baseline             | ✅ Complete | Measured p50, p95, throughput, and 0% error rate across `/events`, `/events/:slug`, `POST /bookings`, and `POST /bookings/:id/pay` (100 reqs @ concurrency 10) |
+| Submission Docs (`README`, Architecture, Scaling) | ⚠️ Partial | `README.md` testing/local setup updated; dedicated architectural tradeoffs & scaling discussion still pending |
 
 ---
 

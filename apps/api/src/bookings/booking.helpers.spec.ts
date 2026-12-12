@@ -89,15 +89,15 @@ describe('booking.helpers', () => {
     const expiresAt = calculateExpiresAt(start, 900);
 
     expect(expiresAt.toISOString()).toBe('2026-10-17T20:15:00.000Z');
-    expect(isBookingExpired(expiresAt, new Date('2026-10-17T20:14:59.999Z'))).toBe(
-      false,
-    );
-    expect(isBookingExpired(expiresAt, new Date('2026-10-17T20:15:00.000Z'))).toBe(
-      true,
-    );
-    expect(isBookingExpired(expiresAt, new Date('2026-10-17T20:16:00.000Z'))).toBe(
-      true,
-    );
+    expect(
+      isBookingExpired(expiresAt, new Date('2026-10-17T20:14:59.999Z')),
+    ).toBe(false);
+    expect(
+      isBookingExpired(expiresAt, new Date('2026-10-17T20:15:00.000Z')),
+    ).toBe(true);
+    expect(
+      isBookingExpired(expiresAt, new Date('2026-10-17T20:16:00.000Z')),
+    ).toBe(true);
     expect(isBookingExpired(null, start)).toBe(false);
   });
 

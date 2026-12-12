@@ -74,9 +74,10 @@ cp apps/web/.env.example apps/web/.env.local
 # 3. Start PostgreSQL (only the database container)
 pnpm db:up
 
-# 4. Generate the Prisma client and apply migrations
+# 4. Generate the Prisma client, apply migrations, and seed sample data
 pnpm db:generate
 pnpm db:migrate
+pnpm db:seed
 
 # 5. Run web + api in watch mode
 pnpm dev
@@ -92,15 +93,27 @@ pnpm --filter web start        # web on :3000
 
 Run `pnpm db:down` to stop PostgreSQL.
 
-To run a production build locally:
+## Testing & Verification
+
+Ensure PostgreSQL is running (`pnpm db:up`) and migrations are applied before running database-backed integration tests.
 
 ```bash
-pnpm build
-pnpm --filter api start:prod   # API on :4000
-pnpm --filter web start        # web on :3000
-```
+# Unit & frontend reliability tests across workspaces (Vitest)
+pnpm test
 
-Run `pnpm db:down` to stop PostgreSQL.
+# Real PostgreSQL API integration, concurrency, idempotency & lifecycle tests
+pnpm --filter api test:e2e
+
+# Schema validation & migration status
+pnpm --filter @workspace/db db:validate
+pnpm --filter @workspace/db exec prisma migrate status
+
+# Formatting, typecheck, lint, and production builds
+pnpm format
+pnpm typecheck
+pnpm lint
+pnpm build
+```
 
 ## Scripts
 
@@ -109,11 +122,14 @@ Run `pnpm db:down` to stop PostgreSQL.
 | `pnpm dev`         | Run all apps in dev mode                       |
 | `pnpm build`       | Build all packages and apps                    |
 | `pnpm typecheck`   | Type-check the workspace                       |
-| `pnpm test`        | Run unit tests                                 |
+| `pnpm test`        | Run unit tests across workspaces (`api`, `web`) |
+| `pnpm --filter api test:e2e` | Run PostgreSQL integration & concurrency tests |
 | `pnpm lint`        | Lint the workspace                             |
+| `pnpm format`      | Format code with Prettier                      |
 | `pnpm db:up/down`  | Start/stop local PostgreSQL (Docker)           |
 | `pnpm db:generate` | Generate the Prisma client                     |
 | `pnpm db:migrate`  | Create/apply migrations (`prisma migrate dev`) |
+| `pnpm db:seed`     | Seed sample concert and ticket categories      |
 | `pnpm db:studio`   | Open Prisma Studio                             |
 | `pnpm docker:up`   | Build and start the full stack in Docker       |
 | `pnpm docker:logs` | Follow the logs from the Docker stack          |

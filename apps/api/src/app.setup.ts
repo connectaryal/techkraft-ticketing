@@ -1,4 +1,9 @@
-import { INestApplication, StandardSchemaValidationPipe, ValidationPipe, VersioningType } from '@nestjs/common';
+import {
+  INestApplication,
+  StandardSchemaValidationPipe,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import type { AppEnvConfig } from './config/env.js';
 
