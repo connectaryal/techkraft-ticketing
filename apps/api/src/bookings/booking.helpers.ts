@@ -27,7 +27,13 @@ export function normalizeCreateBookingInput(
         ticketTypeId: item.ticketTypeId.trim(),
         quantity: item.quantity,
       }))
-      .sort((a, b) => a.ticketTypeId.localeCompare(b.ticketTypeId)),
+      .sort((a, b) =>
+        a.ticketTypeId < b.ticketTypeId
+          ? -1
+          : a.ticketTypeId > b.ticketTypeId
+            ? 1
+            : 0,
+      ),
   };
 }
 

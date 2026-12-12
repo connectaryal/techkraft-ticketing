@@ -172,7 +172,7 @@ export default function CheckoutPage() {
 
   if (!isHydrated) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="container mx-auto py-12">
         <Skeleton className="h-8 w-48" />
         <div className="mt-8 grid gap-8 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-7">
@@ -195,7 +195,7 @@ export default function CheckoutPage() {
   )
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+    <div className="container mx-auto py-10 lg:py-12">
       <div className="mb-8 space-y-3">
         <Link
           href={`/events/${event.slug}`}

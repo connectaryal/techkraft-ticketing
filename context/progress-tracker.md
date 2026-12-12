@@ -2,14 +2,14 @@
 
 This document tracks the active implementation phase, feature completion status, active work, and verified roadmap for **TechKraft Ticket Booking (TechKraft Live)**. Update this file only after verifying actual repository changes.
 
-**Last updated:** 2026-12-12 — Refreshed context documentation (`overview.md`, `architecture.md`, `ui-context.md`, `code-standards.md`, `ai-workflow-rules.md`, `progress-tracker.md`) and audited repository status through `EventsModule` with `BookingsModule` in active development.
+**Last updated:** 2026-12-12 — Completed Step 7 audit and real PostgreSQL verification of `POST /api/v1/bookings` (atomic multi-category reservation, deterministic `SELECT ... FOR UPDATE` locking, server-side integer-cent pricing, and database-backed idempotency).
 
 ---
 
 ## Current Phase
 
-- **Phase:** Phase 6 — Booking Creation & Inventory Reservation
-- **Current Goal:** Complete and verify transactional `POST /api/v1/bookings` with deterministic PostgreSQL row-level locking, server-side integer-cent pricing, price snapshots, and database-backed idempotency, proven by real PostgreSQL concurrency and integration tests before moving to payment simulation and expiration.
+- **Phase:** Step 7 Complete — Booking Creation & Inventory Reservation Verified
+- **Current Goal:** Step 7 (`POST /api/v1/bookings`) is verified against PostgreSQL with unit, integration, idempotency, and concurrency tests. Ready for Step 8 (Payment Simulation & Reservation Expiration) upon approval.
 
 ---
 
@@ -17,7 +17,7 @@ This document tracks the active implementation phase, feature completion status,
 
 | Unit / Feature                         | Claimed By | Branch / Scope                                       | Status         |
 | -------------------------------------- | ---------- | ---------------------------------------------------- | -------------- |
-| Booking Creation & Inventory Locking   | Active     | `main` (`apps/api/src/bookings`, `packages/shared`)  | 🔄 In Progress |
+| Booking Creation & Inventory Locking   | Audit      | `main` (`apps/api/src/bookings`, `packages/shared`)  | ✅ Verified    |
 
 ---
 
@@ -58,7 +58,7 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 
 | Feature                                      | Status         | Notes                                                                                                  |
 | -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
-| `POST /api/v1/bookings` (Atomic Reservation) | 🔄 In Progress | `BookingsModule`, row-locking service, helpers, shared schemas, and `bookings.e2e-spec.ts` in working tree; PostgreSQL verification pending |
+| `POST /api/v1/bookings` (Atomic Reservation) | ✅ Complete    | Verified `BookingsModule`, deterministic `SELECT ... FOR UPDATE` locking, server-side pricing snapshots, DB-backed idempotency, `booking.helpers.spec.ts` (4 tests), and `bookings.e2e-spec.ts` (14 PostgreSQL integration/concurrency tests) |
 | `GET /api/v1/bookings` & `/bookings/:id`     | ❌ Planned     | Booking lookup and history endpoints not yet added to `BookingsController`                             |
 | Payment Simulation (`CONFIRMED` / `FAILED`)  | ❌ Planned     | Locked booking transition (`reserved` → `sold` or `reserved` → `available`)                            |
 | Reservation Expiration & Worker/Scheduler    | ❌ Planned     | Automatic `PENDING` → `EXPIRED` release with double-release prevention                                 |
@@ -102,6 +102,7 @@ Follow this order without skipping correctness work:
 | Database Schema, Migrations & Seed Script (`packages/db`)      | `main` | `8cfc554` |
 | NestJS Health Module, Exception Filter & Environment Config    | `main` | `fde530b` |
 | Events Module & Shared Event Validation Contracts (`apps/api`) | `main` | `3d5e8b3` |
+| Bookings Module (`POST /api/v1/bookings` Atomic Reservation)   | `main` | `0c88878` |
 
 ---
 

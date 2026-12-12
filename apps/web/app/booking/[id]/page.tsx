@@ -70,7 +70,7 @@ export default function BookingResultPage() {
 
   if (!isHydrated) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="container mx-auto py-12">
         <Skeleton className="h-28 w-full rounded-xl" />
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           <Skeleton className="h-64 w-full rounded-xl" />
@@ -84,7 +84,7 @@ export default function BookingResultPage() {
 
   if (!booking) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6 lg:px-8">
+      <div className="container mx-auto py-16 text-center">
         <Card>
           <CardContent className="flex flex-col items-center py-12">
             <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">
@@ -133,7 +133,7 @@ export default function BookingResultPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+    <div className="container mx-auto py-10 lg:py-12">
       <Link
         href="/bookings"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"

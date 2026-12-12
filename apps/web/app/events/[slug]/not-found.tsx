@@ -5,7 +5,7 @@ import { DEFAULT_EVENT_SLUG } from "@/lib/mock-data"
 
 export default function EventNotFound() {
   return (
-    <div className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6 lg:px-8">
+    <div className="container mx-auto py-16 text-center">
       <Card>
         <CardContent className="flex flex-col items-center py-12">
           <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">

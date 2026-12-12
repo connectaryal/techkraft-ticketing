@@ -93,7 +93,7 @@ export const apiBookingStatusSchema = z.enum([
 export type ApiBookingStatus = z.infer<typeof apiBookingStatusSchema>
 
 export const idempotencyKeyHeaderSchema = z
-  .string()
+  .string({ error: "Idempotency-Key header is required" })
   .trim()
   .min(1, "Idempotency-Key header is required")
   .max(255, "Idempotency-Key header must be at most 255 characters")

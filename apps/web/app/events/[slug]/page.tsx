@@ -39,7 +39,7 @@ export default async function EventDetailsPage({
           <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/70 to-neutral-950/45" />
         </div>
 
-        <div className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+        <div className="container relative mx-auto py-10 lg:py-14">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 text-sm text-neutral-300 transition-colors hover:text-white"
@@ -80,14 +80,14 @@ export default async function EventDetailsPage({
 
       {/* Ticket Selection + Summary */}
       <section className="border-b border-border bg-background">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+        <div className="container mx-auto py-10 lg:py-12">
           <EventTicketSelector event={event} initialTier={tier} />
         </div>
       </section>
 
       {/* Schedule & Venue Information */}
       <section className="bg-secondary/30">
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+        <div className="container mx-auto py-12 lg:py-16">
           <EventInfoPanel event={event} />
         </div>
       </section>

@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, Calendar, Clock, MapPin, Music2, Ticket } from "lucide-react"
+import { Heading } from "@workspace/ui/components/heading"
 import { EventInfoPanel } from "@/components/events/event-info-panel"
 import { TicketTierPreviewGrid } from "@/components/tickets/ticket-tier-preview-grid"
 import { formatCurrency, getFeaturedEvent } from "@/lib/mock-data"
@@ -8,6 +9,10 @@ import { formatCurrency, getFeaturedEvent } from "@/lib/mock-data"
 export default function HomePage() {
   const event = getFeaturedEvent()
   const lowestPrice = Math.min(...event.tiers.map((tier) => tier.priceCents))
+  const totalRemaining = event.tiers.reduce(
+    (sum, tier) => sum + tier.remaining,
+    0
+  )
 
   return (
     <div>
@@ -20,95 +25,192 @@ export default function HomePage() {
             fill
             priority
             sizes="100vw"
-            className="object-cover object-center opacity-70"
+            className="object-cover object-center opacity-75"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/80 to-neutral-950/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/85 via-transparent to-neutral-950/30" />
+          <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/95 via-neutral-950/75 to-neutral-950/45" />
+          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/25 to-neutral-950/60" />
         </div>
 
-        <div className="relative mx-auto flex min-h-[560px] max-w-6xl flex-col justify-end px-4 py-14 sm:px-6 md:min-h-[600px] md:py-20 lg:px-8">
-          <div className="max-w-2xl space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white/90">
-              <span>{event.artist}</span>
+        <div className="container relative flex min-h-[640px] flex-col justify-between gap-10 py-10 lg:min-h-[calc(100svh-4.5rem)] lg:py-14">
+          {/* Top Editorial Masthead */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-5 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-2 font-mono uppercase tracking-wider text-emerald-300">
+                <span
+                  className="size-1.5 rounded-full bg-emerald-400"
+                  aria-hidden="true"
+                />
+                On Sale Now
+              </span>
+              <span className="text-white/25" aria-hidden="true">
+                /
+              </span>
+              <span className="font-medium text-white/85">{event.artist}</span>
             </div>
 
-            <h1 className="font-heading text-4xl font-bold leading-[1.06] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              {event.title}
-            </h1>
-
-            <p className="max-w-xl text-base leading-relaxed text-neutral-200 sm:text-lg">
-              {event.subtitle}
-            </p>
-
-            <dl className="grid max-w-xl grid-cols-1 gap-3 border-y border-white/15 py-4 text-sm sm:grid-cols-3 sm:gap-6">
-              <div className="flex items-start gap-2.5">
-                <Calendar
-                  className="mt-0.5 size-4 shrink-0 text-amber-400"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-xs text-neutral-400">Date</dt>
-                  <dd className="font-medium text-white">
-                    {event.dayOfWeek}, {event.displayDate}
-                  </dd>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <Clock
-                  className="mt-0.5 size-4 shrink-0 text-amber-400"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-xs text-neutral-400">Doors / Show</dt>
-                  <dd className="font-medium text-white">
-                    {event.doorsTime} / {event.showTime}
-                  </dd>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <MapPin
-                  className="mt-0.5 size-4 shrink-0 text-amber-400"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-xs text-neutral-400">Venue</dt>
-                  <dd className="font-medium text-white">
-                    {event.venueName}, {event.city}
-                  </dd>
-                </div>
-              </div>
-            </dl>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href={`/events/${event.slug}`}
-                className="inline-flex h-12 items-center gap-2 rounded-lg bg-brand px-6 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              >
-                <Ticket className="size-4" aria-hidden="true" />
-                <span>Get Tickets</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-
-              <Link
-                href="/bookings"
-                className="inline-flex h-12 items-center rounded-lg border border-white/25 bg-white/10 px-5 text-sm font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              >
-                View My Bookings
-              </Link>
-
-              <span className="ml-1 font-mono text-sm text-neutral-300 tabular-nums">
-                From {formatCurrency(lowestPrice)}
-              </span>
+            <div className="font-mono uppercase tracking-wider text-neutral-300 tabular-nums">
+              {event.dayOfWeek} · {event.displayDate} · {event.city}
             </div>
           </div>
+
+          {/* Main Asymmetric Grid */}
+          <div className="grid items-end gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Left: Title, Subtitle & CTAs */}
+            <div className="space-y-6 lg:col-span-7">
+              <Heading size="hero" className="text-white">
+                {event.title}
+              </Heading>
+
+              <p className="max-w-xl text-base leading-relaxed text-neutral-200 sm:text-lg">
+                {event.subtitle}
+              </p>
+
+              {event.supportActs.length > 0 && (
+                <p className="text-sm text-neutral-300">
+                  <span className="text-neutral-400">With special guests </span>
+                  <span className="font-medium text-white">
+                    {event.supportActs.join(" & ")}
+                  </span>
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  href={`/events/${event.slug}`}
+                  className="inline-flex h-12 items-center gap-2.5 rounded-lg bg-brand px-6 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Ticket className="size-4" aria-hidden="true" />
+                  <span>Get Tickets</span>
+                  <span className="border-l border-white/25 pl-2.5 font-mono text-xs font-normal tabular-nums opacity-95">
+                    From {formatCurrency(lowestPrice)}
+                  </span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+
+                <Link
+                  href="/bookings"
+                  className="inline-flex h-12 items-center rounded-lg border border-white/20 bg-white/5 px-5 text-sm font-medium text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                >
+                  My Bookings
+                </Link>
+              </div>
+            </div>
+
+            {/* Right: Box-Office Availability Sheet */}
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-xl border border-white/15 bg-neutral-950/80 backdrop-blur-sm">
+                <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+                  <div>
+                    <p className="font-heading text-sm font-semibold text-white">
+                      Box Office Availability
+                    </p>
+                    <p className="text-xs text-neutral-400">
+                      Direct pricing · Zero hidden fees
+                    </p>
+                  </div>
+                  <span className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-xs text-neutral-200 tabular-nums">
+                    {totalRemaining} seats left
+                  </span>
+                </div>
+
+                <ul className="divide-y divide-white/10">
+                  {event.tiers.map((tier) => {
+                    const isLowStock = tier.remaining <= 25
+                    return (
+                      <li key={tier.id}>
+                        <Link
+                          href={`/events/${event.slug}`}
+                          className="group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-white group-hover:text-brand-foreground">
+                              {tier.name}
+                            </p>
+                            <p className="truncate text-xs text-neutral-400">
+                              {tier.sectionLabel}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-4 text-right">
+                            <span
+                              className={
+                                isLowStock
+                                  ? "font-mono text-xs text-amber-300 tabular-nums"
+                                  : "font-mono text-xs text-neutral-400 tabular-nums"
+                              }
+                            >
+                              {tier.remaining} left
+                            </span>
+                            <span className="min-w-14 font-mono text-sm font-semibold text-white tabular-nums">
+                              {formatCurrency(tier.priceCents)}
+                            </span>
+                            <ArrowRight
+                              className="size-3.5 text-neutral-500 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Event Details Strip */}
+          <dl className="grid grid-cols-1 gap-4 border-t border-white/15 pt-6 text-sm sm:grid-cols-3 sm:gap-6">
+            <div className="flex items-start gap-3">
+              <Calendar
+                className="mt-0.5 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <div>
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                  Date
+                </dt>
+                <dd className="mt-0.5 font-medium text-white">
+                  {event.dayOfWeek}, {event.displayDate}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Clock
+                className="mt-0.5 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <div>
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                  Doors / Show
+                </dt>
+                <dd className="mt-0.5 font-medium text-white">
+                  {event.doorsTime} / {event.showTime}
+                </dd>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <MapPin
+                className="mt-0.5 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <div>
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                  Venue
+                </dt>
+                <dd className="mt-0.5 font-medium text-white">
+                  {event.venueName} · {event.city}
+                </dd>
+              </div>
+            </div>
+          </dl>
         </div>
       </section>
 
       {/* Ticket Category Preview */}
       <section className="border-b border-border bg-background">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="container py-16">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-xl">
               <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -134,7 +236,7 @@ export default function HomePage() {
 
       {/* Featured Concert & Venue */}
       <section className="border-b border-border bg-secondary/35">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="container py-16">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-6">
               <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-border bg-muted">
@@ -191,7 +293,7 @@ export default function HomePage() {
 
       {/* Schedule & Venue Information */}
       <section className="bg-background">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="container py-16 ">
           <EventInfoPanel event={event} />
         </div>
       </section>
