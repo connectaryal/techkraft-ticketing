@@ -1,0 +1,349 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { useParams, useRouter } from "next/navigation"
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Ticket,
+  User,
+  XCircle,
+} from "lucide-react"
+import { Button } from "@workspace/ui/components/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import { Separator } from "@workspace/ui/components/separator"
+import { Skeleton } from "@workspace/ui/components/skeleton"
+import { cn } from "@workspace/ui/lib/utils"
+import { BookingStatusBadge } from "@/components/bookings/booking-status-badge"
+import { useBookingStore } from "@/lib/booking-store"
+import { DEFAULT_EVENT_SLUG, formatExactCurrency } from "@/lib/mock-data"
+import type { BookingStatus } from "@workspace/shared"
+
+const STATUS_BANNER: Record<
+  BookingStatus,
+  {
+    title: string
+    Icon: typeof CheckCircle2
+    containerClass: string
+    iconClass: string
+  }
+> = {
+  CONFIRMED: {
+    title: "Booking Confirmed",
+    Icon: CheckCircle2,
+    containerClass:
+      "border-emerald-600/25 bg-emerald-600/10 dark:border-emerald-500/30 dark:bg-emerald-500/10",
+    iconClass: "text-emerald-600 dark:text-emerald-400",
+  },
+  PENDING: {
+    title: "Awaiting Payment Confirmation",
+    Icon: Clock,
+    containerClass:
+      "border-amber-600/25 bg-amber-600/10 dark:border-amber-500/30 dark:bg-amber-500/10",
+    iconClass: "text-amber-700 dark:text-amber-400",
+  },
+  FAILED: {
+    title: "Booking Failed",
+    Icon: XCircle,
+    containerClass:
+      "border-destructive/30 bg-destructive/10 dark:border-destructive/40 dark:bg-destructive/15",
+    iconClass: "text-destructive",
+  },
+}
+
+export default function BookingResultPage() {
+  const params = useParams<{ id: string }>()
+  const router = useRouter()
+  const {
+    isHydrated,
+    getBookingById,
+    loadBookingIntoCart,
+    updateBookingStatus,
+  } = useBookingStore()
+
+  if (!isHydrated) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <Skeleton className="h-64 w-full rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+      </div>
+    )
+  }
+
+  const booking = getBookingById(params.id)
+
+  if (!booking) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6 lg:px-8">
+        <Card>
+          <CardContent className="flex flex-col items-center py-12">
+            <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+              <Ticket className="size-6" aria-hidden="true" />
+            </span>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-foreground">
+              Booking not found
+            </h1>
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              We couldn&apos;t locate a booking matching reference ID{" "}
+              <span className="font-mono text-foreground">{params.id}</span>.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/bookings"
+                className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                View My Bookings
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                Return Home
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const banner = STATUS_BANNER[booking.status]
+  const BannerIcon = banner.Icon
+  const totalTickets = booking.items.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  )
+
+  function handleRetryCheckout() {
+    if (!booking) {
+      return
+    }
+    loadBookingIntoCart(booking)
+    router.push("/checkout")
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+      <Link
+        href="/bookings"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        <span>All bookings</span>
+      </Link>
+
+      {/* Status Header Banner */}
+      <div
+        className={cn(
+          "mt-5 rounded-xl border p-6 sm:p-7",
+          banner.containerClass
+        )}
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3.5">
+            <BannerIcon
+              className={cn("mt-0.5 size-6 shrink-0", banner.iconClass)}
+              aria-hidden="true"
+            />
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+                  {banner.title}
+                </h1>
+                <BookingStatusBadge status={booking.status} />
+              </div>
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-foreground/80">
+                {booking.statusNote}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border/70 bg-background/85 px-4 py-2.5 sm:text-right">
+            <p className="text-xs text-muted-foreground">Booking reference</p>
+            <p className="font-mono text-base font-semibold tracking-tight text-foreground">
+              {booking.reference}
+            </p>
+          </div>
+        </div>
+
+        {/* Contextual actions for Pending or Failed */}
+        {booking.status === "FAILED" && (
+          <div className="mt-5 flex flex-wrap gap-3 border-t border-destructive/20 pt-4">
+            <Button
+              type="button"
+              onClick={handleRetryCheckout}
+              className="bg-brand text-brand-foreground hover:bg-brand/90"
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              <span>Retry Checkout with These Tickets</span>
+            </Button>
+          </div>
+        )}
+
+        {booking.status === "PENDING" && (
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-amber-600/20 pt-4">
+            <Button
+              type="button"
+              onClick={() => updateBookingStatus(booking.id, "CONFIRMED")}
+            >
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              <span>Simulate Payment Confirmed</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => updateBookingStatus(booking.id, "FAILED")}
+            >
+              <XCircle className="size-4" aria-hidden="true" />
+              <span>Simulate Payment Failed</span>
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Details Grid */}
+      <div className="mt-6 grid gap-6 md:grid-cols-12">
+        {/* Selected Tickets & Amount */}
+        <Card className="md:col-span-7">
+          <CardHeader>
+            <CardTitle className="text-base">Ticket Breakdown</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="divide-y divide-border rounded-lg border border-border">
+              {booking.items.map((item) => (
+                <div
+                  key={item.tierId}
+                  className="flex items-center justify-between gap-4 px-4 py-3 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {item.tierName}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {item.quantity} ×{" "}
+                      {formatExactCurrency(item.unitPriceCents)}
+                    </p>
+                  </div>
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                    {formatExactCurrency(item.unitPriceCents * item.quantity)}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>
+                  Subtotal ({totalTickets}{" "}
+                  {totalTickets === 1 ? "ticket" : "tickets"})
+                </span>
+                <span className="font-mono tabular-nums text-foreground">
+                  {formatExactCurrency(booking.subtotalCents)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>Box office fee</span>
+                <span className="font-mono tabular-nums text-foreground">
+                  {formatExactCurrency(booking.serviceFeeCents)}
+                </span>
+              </div>
+              <Separator />
+              <div className="flex items-baseline justify-between pt-1">
+                <span className="text-base font-semibold text-foreground">
+                  Total Amount
+                </span>
+                <span className="font-mono text-xl font-semibold text-foreground tabular-nums">
+                  {formatExactCurrency(booking.totalCents)}
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Event & Customer Info */}
+        <div className="space-y-6 md:col-span-5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Event Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-sm">
+              <p className="font-semibold text-foreground">
+                {booking.eventTitle}
+              </p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <Calendar className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {booking.eventDate} at {booking.eventTime}
+                </span>
+              </p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {booking.venueName}, {booking.city}
+                </span>
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Attendee Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-sm">
+              <p className="flex items-center gap-2 text-foreground">
+                <User
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span>{booking.customer.fullName}</span>
+              </p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <Mail className="size-4 shrink-0" aria-hidden="true" />
+                <span className="break-all">{booking.customer.email}</span>
+              </p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <Phone className="size-4 shrink-0" aria-hidden="true" />
+                <span>{booking.customer.phone}</span>
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Bottom Navigation Actions */}
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/bookings"
+            className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            View My Bookings
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+          >
+            Return Home
+          </Link>
+        </div>
+
+        <Link
+          href={`/events/${DEFAULT_EVENT_SLUG}`}
+          className="text-sm font-medium text-brand transition-opacity hover:opacity-80"
+        >
+          Book more tickets
+        </Link>
+      </div>
+    </div>
+  )
+}
