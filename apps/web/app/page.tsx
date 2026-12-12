@@ -1,8 +1,8 @@
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, Calendar, Clock, MapPin, Music2, Ticket } from "lucide-react"
-import { Badge } from "@workspace/ui/components/badge"
 import { EventInfoPanel } from "@/components/events/event-info-panel"
+import { TicketTierPreviewGrid } from "@/components/tickets/ticket-tier-preview-grid"
 import { formatCurrency, getFeaturedEvent } from "@/lib/mock-data"
 
 export default function HomePage() {
@@ -128,53 +128,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {event.tiers.map((tier) => (
-              <div
-                key={tier.id}
-                className="flex flex-col justify-between rounded-xl border border-border bg-card p-6 transition-colors hover:border-foreground/25"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-semibold tracking-tight text-foreground">
-                        {tier.name}
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
-                        {tier.sectionLabel}
-                      </p>
-                    </div>
-                    <span className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                      {formatCurrency(tier.priceCents)}
-                    </span>
-                  </div>
-
-                  <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                    {tier.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 flex items-center justify-between border-t border-border pt-4">
-                  <Badge
-                    variant={tier.remaining <= 25 ? "warning" : "secondary"}
-                  >
-                    <span className="font-mono tabular-nums">
-                      {tier.remaining}
-                    </span>{" "}
-                    remaining
-                  </Badge>
-
-                  <Link
-                    href={`/events/${event.slug}?tier=${tier.id}`}
-                    className="inline-flex items-center gap-1 text-sm font-medium text-foreground transition-colors hover:text-brand"
-                  >
-                    <span>Select</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+          <TicketTierPreviewGrid event={event} />
         </div>
       </section>
 
