@@ -1,5 +1,7 @@
 // Prisma schema for TechKraft Ticketing.
-// Domain models (events, ticket tiers, bookings) are added in the schema design step.
+// PostgreSQL is the source of truth for events, ticket inventory, and bookings.
+// Additional CHECK constraints (inventory invariant, positive prices/quantities,
+// subtotal arithmetic) are enforced via custom SQL in prisma/migrations.
 
 generator client {
   provider            = "prisma-client"
@@ -10,4 +12,99 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  SOLD_OUT
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  EXPIRED
+}
+
+model Event {
+  id          String      @id @default(uuid())
+  slug        String      @unique
+  title       String
+  description String      @db.Text
+  venue       String
+  location    String
+  startDate   DateTime
+  status      EventStatus @default(DRAFT)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  ticketTypes TicketType[]
+  bookings    Booking[]
+
+  @@index([status, startDate])
+  @@map("events")
+}
+
+model TicketType {
+  id                String   @id @default(uuid())
+  eventId           String
+  name              String
+  description       String?  @db.Text
+  price             Int
+  totalQuantity     Int
+  availableQuantity Int
+  reservedQuantity  Int      @default(0)
+  soldQuantity      Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bookingItems BookingItem[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+  @@map("ticket_types")
+}
+
+model Booking {
+  id               String        @id @default(uuid())
+  bookingReference String        @unique
+  eventId          String
+  customerName     String
+  customerEmail    String
+  status           BookingStatus @default(PENDING)
+  totalAmount      Int
+  idempotencyKey   String        @unique
+  requestHash      String
+  expiresAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  event Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  items BookingItem[]
+
+  @@index([eventId])
+  @@index([customerEmail, createdAt])
+  @@index([status, expiresAt])
+  @@map("bookings")
+}
+
+model BookingItem {
+  id           String @id @default(uuid())
+  bookingId    String
+  ticketTypeId String
+  quantity     Int
+  unitPrice    Int
+  subtotal     Int
+
+  booking    Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  ticketType TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, ticketTypeId])
+  @@index([bookingId])
+  @@index([ticketTypeId])
+  @@map("booking_items")
 }

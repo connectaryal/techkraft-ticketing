@@ -13,8 +13,10 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:seed": "pnpm build && node dist/seed.js",
     "db:studio": "prisma studio",
     "format": "prettier --write \"src/**/*.ts\" \"prisma.config.ts\""
   },

@@ -16,6 +16,7 @@
     "docker:logs": "docker compose --profile app logs -f",
     "db:generate": "pnpm --filter @workspace/db db:generate",
     "db:migrate": "pnpm --filter @workspace/db db:migrate",
+    "db:seed": "pnpm --filter @workspace/db db:seed",
     "db:studio": "pnpm --filter @workspace/db db:studio"
   },
   "devDependencies": {
