@@ -9,15 +9,33 @@ import {
   type EventSummary,
   type SimulatePaymentInput,
 } from "@workspace/shared"
+import { APP_CONFIG } from "./config"
+import { normalizeBaseUrl } from "./url"
+
+export function getApiBaseUrl(): string {
+  // Keep server-only API_INTERNAL_URL strictly out of browser bundles.
+  if (typeof window === "undefined") {
+    const serverUrl =
+      process.env.API_INTERNAL_URL ??
+      process.env.NEXT_PUBLIC_API_URL ??
+      APP_CONFIG.api.defaultBaseUrl
+    return normalizeBaseUrl(serverUrl)
+  }
+
+  return APP_CONFIG.api.publicBaseUrl
+}
+
+export function buildApiUrl(path: string): string {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`
+  return `${getApiBaseUrl()}${APP_CONFIG.api.prefix}${normalizedPath}`
+}
+
 
 interface SafeParseSchema<T> {
   safeParse: (
     data: unknown
   ) => { success: true; data: T } | { success: false; error: unknown }
 }
-
-const DEFAULT_API_BASE_URL = "http://localhost:8000"
-const API_V1_PREFIX = "/api/v1"
 
 export type ApiErrorCode = "NETWORK_ERROR" | "HTTP_ERROR" | "PARSE_ERROR"
 
@@ -50,23 +68,6 @@ export class ApiClientError extends Error {
   get isConflict(): boolean {
     return this.statusCode === 409
   }
-}
-
-export function getApiBaseUrl(): string {
-  // Keep server-only API_INTERNAL_URL strictly out of browser bundles.
-  const raw =
-    typeof window === "undefined"
-      ? (process.env.API_INTERNAL_URL ??
-        process.env.NEXT_PUBLIC_API_URL ??
-        DEFAULT_API_BASE_URL)
-      : (process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_BASE_URL)
-
-  return raw.replace(/\/+$/, "")
-}
-
-function buildApiUrl(path: string): string {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`
-  return `${getApiBaseUrl()}${API_V1_PREFIX}${normalizedPath}`
 }
 
 function extractErrorMessages(payload: unknown, fallback: string): string[] {
