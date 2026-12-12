@@ -10,7 +10,7 @@ export interface AppEnvConfig {
   expirationSweepIntervalMs: number;
 }
 
-const DEFAULT_PORT = 3001;
+const DEFAULT_PORT = 8000;
 const DEFAULT_WEB_URL = 'http://localhost:3000';
 const DEFAULT_RESERVATION_EXPIRATION_SECONDS = 900;
 const DEFAULT_EXPIRATION_SWEEP_INTERVAL_MS = 30_000;

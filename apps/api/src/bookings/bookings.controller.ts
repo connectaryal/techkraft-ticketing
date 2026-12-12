@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Headers,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   createBookingSchema,
@@ -22,6 +24,16 @@ import { BookingsService } from './bookings.service.js';
 @Controller(API_ROUTES.BOOKINGS.BASE)
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
+
+  @Get()
+  findAll(@Query('email') email?: string): Promise<BookingResponse[]> {
+    return this.bookingsService.listBookings(email);
+  }
+
+  @Get(API_ROUTES.BOOKINGS.BY_ID)
+  findOne(@Param('id') id: string): Promise<BookingResponse> {
+    return this.bookingsService.getBookingById(id);
+  }
 
   @Post()
   create(

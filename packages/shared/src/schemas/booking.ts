@@ -4,7 +4,12 @@ import { ticketQuantitiesSchema, ticketTierIdSchema } from "./ticket.js"
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^[+]?[\d\s().-]{7,20}$/
 
-export const bookingStatusSchema = z.enum(["CONFIRMED", "PENDING", "FAILED"])
+export const bookingStatusSchema = z.enum([
+  "CONFIRMED",
+  "PENDING",
+  "FAILED",
+  "EXPIRED",
+])
 export type BookingStatus = z.infer<typeof bookingStatusSchema>
 
 export const bookingFilterOptionSchema = z.union([
@@ -84,6 +89,13 @@ export const cartStorageSchema = z.object({
 })
 export type CartStorage = z.infer<typeof cartStorageSchema>
 
+export const liveCartStorageSchema = z.object({
+  eventId: z.string().min(1).nullable().optional(),
+  eventSlug: z.string().min(1).nullable().optional(),
+  quantities: z.record(z.string(), z.number().int().nonnegative()).optional(),
+})
+export type LiveCartStorage = z.infer<typeof liveCartStorageSchema>
+
 export const apiBookingStatusSchema = z.enum([
   "PENDING",
   "CONFIRMED",
@@ -143,11 +155,22 @@ export const bookingResponseItemSchema = z.object({
 })
 export type BookingResponseItem = z.infer<typeof bookingResponseItemSchema>
 
+export const bookingEventSummarySchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  venue: z.string(),
+  location: z.string(),
+  startDate: z.union([z.date(), z.string()]),
+})
+export type BookingEventSummary = z.infer<typeof bookingEventSummarySchema>
+
 export const bookingResponseSchema = z.object({
   id: z.string(),
   bookingReference: z.string(),
   status: apiBookingStatusSchema,
   eventId: z.string(),
+  event: bookingEventSummarySchema.optional(),
   customerName: z.string(),
   customerEmail: z.string(),
   totalAmount: z.number().int().positive(),
@@ -156,6 +179,9 @@ export const bookingResponseSchema = z.object({
   items: z.array(bookingResponseItemSchema),
 })
 export type BookingResponse = z.infer<typeof bookingResponseSchema>
+
+export const bookingListResponseSchema = z.array(bookingResponseSchema)
+export type BookingListResponse = z.infer<typeof bookingListResponseSchema>
 
 export const paymentSimulationOutcomeSchema = z.enum(["SUCCESS", "FAILURE"])
 export type PaymentSimulationOutcome = z.infer<

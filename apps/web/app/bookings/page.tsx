@@ -2,25 +2,60 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ArrowRight, Calendar, MapPin, Ticket } from "lucide-react"
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  MapPin,
+  RefreshCw,
+  Ticket,
+} from "lucide-react"
+import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
+import type {
+  BookingFilterOption,
+  BookingResponse,
+} from "@workspace/shared"
 import { BookingStatusBadge } from "@/components/bookings/booking-status-badge"
-import { useBookingStore } from "@/lib/booking-store"
-import { DEFAULT_EVENT_SLUG, formatExactCurrency } from "@/lib/mock-data"
-import type { BookingFilterOption } from "@workspace/shared"
+import { ApiClientError, getBookings } from "@/lib/api-client"
+import { formatEventDateParts, formatExactCurrency } from "@/lib/formatters"
 
 const FILTERS: { value: BookingFilterOption; label: string }[] = [
   { value: "ALL", label: "All" },
   { value: "CONFIRMED", label: "Confirmed" },
   { value: "PENDING", label: "Pending" },
   { value: "FAILED", label: "Failed" },
+  { value: "EXPIRED", label: "Expired" },
 ]
 
 export default function MyBookingsPage() {
-  const { isHydrated, bookings } = useBookingStore()
+  const [bookings, setBookings] = React.useState<BookingResponse[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
   const [filter, setFilter] = React.useState<BookingFilterOption>("ALL")
+
+  const fetchBookings = React.useCallback(async () => {
+    setIsLoading(true)
+    setErrorMessage(null)
+    try {
+      const data = await getBookings()
+      setBookings(data)
+    } catch (error) {
+      setErrorMessage(
+        error instanceof ApiClientError
+          ? error.message
+          : "Unable to load booking history right now."
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    void fetchBookings()
+  }, [fetchBookings])
 
   const filteredBookings = React.useMemo(() => {
     if (filter === "ALL") {
@@ -44,12 +79,13 @@ export default function MyBookingsPage() {
             My Bookings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Track confirmed passes, pending reservations, and payment attempts.
+            Track confirmed passes, pending reservations, failed payments, and
+            expired holds.
           </p>
         </div>
 
         <Link
-          href={`/events/${DEFAULT_EVENT_SLUG}`}
+          href="/"
           className="inline-flex h-10 items-center gap-2 self-start rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90 sm:self-auto"
         >
           <Ticket className="size-4" aria-hidden="true" />
@@ -65,7 +101,7 @@ export default function MyBookingsPage() {
       >
         {FILTERS.map((item) => {
           const active = filter === item.value
-          const count = isHydrated ? getCountForFilter(item.value) : 0
+          const count = !isLoading ? getCountForFilter(item.value) : 0
           return (
             <button
               key={item.value}
@@ -95,12 +131,35 @@ export default function MyBookingsPage() {
       </div>
 
       {/* Loading State */}
-      {!isHydrated ? (
+      {isLoading ? (
         <div className="mt-6 space-y-4">
           <Skeleton className="h-32 w-full rounded-xl" />
           <Skeleton className="h-32 w-full rounded-xl" />
           <Skeleton className="h-32 w-full rounded-xl" />
         </div>
+      ) : errorMessage ? (
+        /* Error State */
+        <Card className="mt-6">
+          <CardContent className="flex flex-col items-center py-14 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertCircle className="size-6" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">
+              Unable to Load Bookings
+            </h2>
+            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+              {errorMessage}
+            </p>
+            <Button
+              type="button"
+              onClick={() => void fetchBookings()}
+              className="mt-6 bg-brand text-brand-foreground hover:bg-brand/90"
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              <span>Retry</span>
+            </Button>
+          </CardContent>
+        </Card>
       ) : filteredBookings.length === 0 ? (
         /* Empty State */
         <Card className="mt-6">
@@ -129,7 +188,7 @@ export default function MyBookingsPage() {
                 </button>
               )}
               <Link
-                href={`/events/${DEFAULT_EVENT_SLUG}`}
+                href="/"
                 className="inline-flex h-10 items-center rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90"
               >
                 Get Tickets
@@ -146,8 +205,11 @@ export default function MyBookingsPage() {
               0
             )
             const tierSummary = booking.items
-              .map((item) => `${item.quantity} × ${item.tierName}`)
+              .map((item) => `${item.quantity} × ${item.ticketTypeName}`)
               .join(", ")
+            const eventDate = booking.event
+              ? formatEventDateParts(booking.event.startDate)
+              : null
 
             return (
               <Card
@@ -159,25 +221,27 @@ export default function MyBookingsPage() {
                     <div className="min-w-0 space-y-2">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="font-mono text-sm font-semibold text-foreground">
-                          {booking.reference}
+                          {booking.bookingReference}
                         </span>
                         <BookingStatusBadge status={booking.status} />
                       </div>
 
                       <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                        {booking.eventTitle}
+                        {booking.event?.title ?? "Concert Booking"}
                       </h2>
 
-                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground sm:text-sm">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="size-3.5" aria-hidden="true" />
-                          {booking.eventDate}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin className="size-3.5" aria-hidden="true" />
-                          {booking.venueName}, {booking.city}
-                        </span>
-                      </div>
+                      {booking.event && eventDate && (
+                        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground sm:text-sm">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Calendar className="size-3.5" aria-hidden="true" />
+                            {eventDate.dayOfWeek}, {eventDate.displayDate}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="size-3.5" aria-hidden="true" />
+                            {booking.event.venue}, {booking.event.location}
+                          </span>
+                        </div>
+                      )}
 
                       <p className="text-sm text-foreground/85">
                         <span className="font-mono font-medium tabular-nums">
@@ -192,7 +256,7 @@ export default function MyBookingsPage() {
                       <div className="sm:text-right">
                         <p className="text-xs text-muted-foreground">Total</p>
                         <p className="font-mono text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                          {formatExactCurrency(booking.totalCents)}
+                          {formatExactCurrency(booking.totalAmount)}
                         </p>
                       </div>
 

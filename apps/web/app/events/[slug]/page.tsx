@@ -1,11 +1,15 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft, Calendar, Clock, MapPin } from "lucide-react"
+import { AlertCircle, ArrowLeft, Calendar, Clock, MapPin } from "lucide-react"
 import { Badge } from "@workspace/ui/components/badge"
+import { Card, CardContent } from "@workspace/ui/components/card"
 import { Heading } from "@workspace/ui/components/heading"
 import { EventInfoPanel } from "@/components/events/event-info-panel"
 import { EventTicketSelector } from "@/components/events/event-ticket-selector"
-import { getEventBySlug } from "@/lib/mock-data"
+import { ApiClientError, getEventBySlug } from "@/lib/api-client"
+import { adaptEventDetail, type LiveConcertEvent } from "@/lib/event-adapter"
+
+export const dynamic = "force-dynamic"
 
 interface EventDetailsPageProps {
   params: Promise<{ slug: string }>
@@ -18,10 +22,55 @@ export default async function EventDetailsPage({
 }: EventDetailsPageProps) {
   const { slug } = await params
   const { tier } = await searchParams
-  const event = getEventBySlug(slug)
 
-  if (!event) {
-    notFound()
+  let event: LiveConcertEvent | null = null
+  let errorMessage: string | null = null
+
+  try {
+    const detail = await getEventBySlug(slug)
+    event = adaptEventDetail(detail)
+  } catch (error) {
+    if (error instanceof ApiClientError && error.isNotFound) {
+      notFound()
+    }
+    errorMessage =
+      error instanceof ApiClientError
+        ? error.message
+        : "Unable to load event details right now."
+  }
+
+  if (errorMessage || !event) {
+    return (
+      <div className="container mx-auto py-16">
+        <Card className="mx-auto max-w-xl">
+          <CardContent className="flex flex-col items-center py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertCircle className="size-6" aria-hidden="true" />
+            </span>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-foreground">
+              Unable to Load Concert Details
+            </h1>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              {errorMessage ?? "This event could not be loaded."}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href={`/events/${slug}`}
+                className="inline-flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90"
+              >
+                Retry
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                Return Home
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   const totalRemaining = event.tiers.reduce(
@@ -44,16 +93,21 @@ export default async function EventDetailsPage({
               <span>Concert Overview</span>
             </Link>
 
-            <Badge variant="success" className="font-mono tabular-nums">
+            <Badge
+              variant={totalRemaining > 0 ? "success" : "destructive"}
+              className="font-mono tabular-nums"
+            >
               <span
                 className="size-1.5 rounded-full bg-current"
                 aria-hidden="true"
               />
-              On Sale · {totalRemaining} seats left
+              {totalRemaining > 0
+                ? `On Sale · ${totalRemaining} seats left`
+                : "Sold Out"}
             </Badge>
           </div>
 
-          {/* Main 12-Column Editorial Split */}
+          {/* Main Editorial Split */}
           <div className="grid items-center gap-8 pt-8">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
               <span className="font-mono font-medium uppercase tracking-wider text-brand">

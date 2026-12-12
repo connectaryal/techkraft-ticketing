@@ -1,17 +1,17 @@
-import { CheckCircle2, Clock, XCircle } from "lucide-react"
+import { CheckCircle2, Clock, TimerOff, XCircle } from "lucide-react"
 import { Badge } from "@workspace/ui/components/badge"
-import type { BookingStatus } from "@workspace/shared"
+import type { ApiBookingStatus } from "@workspace/shared"
 
 interface BookingStatusBadgeProps {
-  status: BookingStatus
+  status: ApiBookingStatus
   className?: string
 }
 
 const STATUS_CONFIG: Record<
-  BookingStatus,
+  ApiBookingStatus,
   {
     label: string
-    variant: "success" | "warning" | "destructive"
+    variant: "success" | "warning" | "destructive" | "secondary"
     Icon: typeof CheckCircle2
   }
 > = {
@@ -29,6 +29,11 @@ const STATUS_CONFIG: Record<
     label: "Failed",
     variant: "destructive",
     Icon: XCircle,
+  },
+  EXPIRED: {
+    label: "Expired",
+    variant: "secondary",
+    Icon: TimerOff,
   },
 }
 

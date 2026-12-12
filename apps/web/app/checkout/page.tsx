@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   Loader2,
   Minus,
   Plus,
+  RefreshCw,
   Ticket,
   Trash2,
   XCircle,
@@ -28,27 +29,35 @@ import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
-import { BookingSummary } from "@/components/bookings/booking-summary"
-import { useBookingStore } from "@/lib/booking-store"
-import {
-  DEFAULT_EVENT_SLUG,
-  formatCurrency,
-  formatExactCurrency,
-  getEventBySlug,
-  getFeaturedEvent,
-} from "@/lib/mock-data"
 import type {
-  BookingStatus,
+  CreateBookingInput,
   CustomerInfo,
   CustomerValidationErrors,
 } from "@workspace/shared"
+import { BookingSummary } from "@/components/bookings/booking-summary"
+import {
+  ApiClientError,
+  createBooking,
+  getEventBySlug,
+  getEvents,
+  payBooking,
+} from "@/lib/api-client"
+import { useBookingStore } from "@/lib/booking-store"
+import { adaptEventDetail, type LiveConcertEvent } from "@/lib/event-adapter"
+import { formatCurrency, formatExactCurrency } from "@/lib/formatters"
+import {
+  buildBookingAttemptFingerprint,
+  generateIdempotencyKey,
+} from "@/lib/idempotency"
 import {
   hasValidationErrors,
   validateCustomerInfo,
 } from "@/lib/validation"
 
+type CheckoutOutcomeChoice = "CONFIRMED" | "PENDING" | "FAILED"
+
 const OUTCOME_OPTIONS: {
-  value: BookingStatus
+  value: CheckoutOutcomeChoice
   label: string
   description: string
   Icon: typeof CheckCircle2
@@ -56,39 +65,46 @@ const OUTCOME_OPTIONS: {
   {
     value: "CONFIRMED",
     label: "Confirm Payment",
-    description: "Simulate an approved payment and instant ticket confirmation.",
+    description: "Create reservation and immediately simulate payment success.",
     Icon: CheckCircle2,
   },
   {
     value: "PENDING",
-    label: "Pending Confirmation",
-    description: "Simulate an order awaiting asynchronous bank verification.",
+    label: "Reserve & Pay Later",
+    description:
+      "Create a timed PENDING hold and complete payment on the booking page.",
     Icon: Clock,
   },
   {
     value: "FAILED",
     label: "Simulate Failure",
-    description: "Simulate a declined payment where reserved seats are released.",
+    description:
+      "Create reservation and simulate a declined payment that releases seats.",
     Icon: XCircle,
   },
 ]
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const querySlug = searchParams.get("event")
+
   const {
     isHydrated,
     activeEventSlug,
     quantities,
-    totalSelectedTickets,
+    setActiveEvent,
     incrementTier,
     decrementTier,
     setQuantity,
-    getRemainingForTier,
-    getMaxSelectableForTier,
-    submitBooking,
+    clearCart,
   } = useBookingStore()
 
-  const event = getEventBySlug(activeEventSlug) ?? getFeaturedEvent()
+  const [event, setEvent] = React.useState<LiveConcertEvent | null>(null)
+  const [isLoadingEvent, setIsLoadingEvent] = React.useState(true)
+  const [eventLoadError, setEventLoadError] = React.useState<string | null>(
+    null
+  )
 
   const [customer, setCustomer] = React.useState<CustomerInfo>({
     fullName: "",
@@ -100,20 +116,54 @@ export default function CheckoutPage() {
     Partial<Record<keyof CustomerInfo, boolean>>
   >({})
   const [simulatedOutcome, setSimulatedOutcome] =
-    React.useState<BookingStatus>("CONFIRMED")
+    React.useState<CheckoutOutcomeChoice>("CONFIRMED")
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [formBannerError, setFormBannerError] = React.useState<string | null>(
     null
   )
-  const submitTimerRef = React.useRef<number | null>(null)
+
+  const inFlightRef = React.useRef(false)
+  const idempotencyAttemptRef = React.useRef<{
+    fingerprint: string
+    key: string
+  } | null>(null)
+
+  const targetSlug = querySlug || activeEventSlug
+
+  const fetchLiveEvent = React.useCallback(async () => {
+    setIsLoadingEvent(true)
+    setEventLoadError(null)
+    try {
+      let resolvedSlug = targetSlug
+      if (!resolvedSlug) {
+        const events = await getEvents()
+        resolvedSlug = events[0]?.slug ?? null
+      }
+      if (!resolvedSlug) {
+        setEvent(null)
+        return
+      }
+      const detail = await getEventBySlug(resolvedSlug)
+      const adapted = adaptEventDetail(detail)
+      setEvent(adapted)
+      setActiveEvent({ id: adapted.id, slug: adapted.slug })
+    } catch (error) {
+      setEventLoadError(
+        error instanceof ApiClientError
+          ? error.message
+          : "Unable to load live event availability for checkout."
+      )
+    } finally {
+      setIsLoadingEvent(false)
+    }
+  }, [setActiveEvent, targetSlug])
 
   React.useEffect(() => {
-    return () => {
-      if (submitTimerRef.current !== null) {
-        window.clearTimeout(submitTimerRef.current)
-      }
+    if (!isHydrated) {
+      return
     }
-  }, [])
+    void fetchLiveEvent()
+  }, [fetchLiveEvent, isHydrated])
 
   function handleFieldChange(field: keyof CustomerInfo, value: string) {
     const nextCustomer = { ...customer, [field]: value }
@@ -131,10 +181,57 @@ export default function CheckoutPage() {
     setErrors((prev) => ({ ...prev, [field]: nextErrors[field] }))
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  const eventQuantities = React.useMemo(() => {
+    if (!event) {
+      return {}
+    }
+    const filtered: Record<string, number> = {}
+    for (const tier of event.tiers) {
+      const qty = quantities[tier.ticketTypeId] ?? 0
+      if (qty > 0) {
+        filtered[tier.ticketTypeId] = qty
+      }
+    }
+    return filtered
+  }, [event, quantities])
+
+  const selectedTiers = React.useMemo(
+    () =>
+      event
+        ? event.tiers.filter(
+            (tier) => (eventQuantities[tier.ticketTypeId] ?? 0) > 0
+          )
+        : [],
+    [event, eventQuantities]
+  )
+
+  const unselectedTiers = React.useMemo(
+    () =>
+      event
+        ? event.tiers.filter(
+            (tier) => (eventQuantities[tier.ticketTypeId] ?? 0) === 0
+          )
+        : [],
+    [event, eventQuantities]
+  )
+
+  const totalSelectedForEvent = React.useMemo(
+    () =>
+      selectedTiers.reduce(
+        (sum, tier) => sum + (eventQuantities[tier.ticketTypeId] ?? 0),
+        0
+      ),
+    [eventQuantities, selectedTiers]
+  )
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
 
-    if (totalSelectedTickets === 0) {
+    if (inFlightRef.current || isSubmitting) {
+      return
+    }
+
+    if (!event || totalSelectedForEvent === 0) {
       setFormBannerError("Add at least one ticket before placing a booking.")
       return
     }
@@ -148,29 +245,76 @@ export default function CheckoutPage() {
       return
     }
 
+    const payload: CreateBookingInput = {
+      eventId: event.id,
+      customerName: customer.fullName.trim(),
+      customerEmail: customer.email.trim().toLowerCase(),
+      items: selectedTiers.map((tier) => ({
+        ticketTypeId: tier.ticketTypeId,
+        quantity: eventQuantities[tier.ticketTypeId] ?? 0,
+      })),
+    }
+
+    // Reuse the same idempotency key when retrying the exact same logical attempt;
+    // generate a new key whenever the payload changes or after a completed booking.
+    const fingerprint = buildBookingAttemptFingerprint(payload)
+    let idempotencyKey: string
+    if (idempotencyAttemptRef.current?.fingerprint === fingerprint) {
+      idempotencyKey = idempotencyAttemptRef.current.key
+    } else {
+      idempotencyKey = generateIdempotencyKey()
+      idempotencyAttemptRef.current = { fingerprint, key: idempotencyKey }
+    }
+
+    inFlightRef.current = true
     setIsSubmitting(true)
     setFormBannerError(null)
 
-    submitTimerRef.current = window.setTimeout(() => {
-      const booking = submitBooking({
-        eventSlug: event.slug,
-        customer,
-        simulatedOutcome,
-      })
+    try {
+      const createdBooking = await createBooking(payload, idempotencyKey)
 
-      if (!booking) {
-        setIsSubmitting(false)
-        setFormBannerError(
-          "Selected tickets exceed current availability. Please adjust your quantities."
-        )
-        return
+      // Clear attempt key once the booking has been created on the server.
+      idempotencyAttemptRef.current = null
+
+      if (simulatedOutcome === "CONFIRMED") {
+        try {
+          await payBooking(createdBooking.id, { outcome: "SUCCESS" })
+        } catch {
+          // Booking is already created as PENDING; route to booking details so the
+          // user sees the authoritative backend state and can retry payment.
+        }
+        clearCart()
+      } else if (simulatedOutcome === "FAILED") {
+        try {
+          await payBooking(createdBooking.id, { outcome: "FAILURE" })
+        } catch {
+          // Route to booking details to inspect authoritative backend state.
+        }
+      } else {
+        clearCart()
       }
 
-      router.push(`/booking/${booking.id}`)
-    }, 550)
+      router.push(`/booking/${createdBooking.id}`)
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        setFormBannerError(error.messages.join(" "))
+        // Refresh live availability if inventory changed or request conflicted.
+        if (error.isConflict) {
+          idempotencyAttemptRef.current = null
+          void fetchLiveEvent()
+        }
+      } else {
+        setFormBannerError(
+          "An unexpected error occurred while placing your booking. Please try again."
+        )
+      }
+    } finally {
+      inFlightRef.current = false
+      setIsSubmitting(false)
+    }
   }
 
-  if (!isHydrated) {
+  if (!isHydrated || isLoadingEvent) {
     return (
       <div className="container mx-auto py-12">
         <Skeleton className="h-8 w-48" />
@@ -187,12 +331,44 @@ export default function CheckoutPage() {
     )
   }
 
-  const selectedTiers = event.tiers.filter(
-    (tier) => (quantities[tier.id] ?? 0) > 0
-  )
-  const unselectedTiers = event.tiers.filter(
-    (tier) => (quantities[tier.id] ?? 0) === 0
-  )
+  if (eventLoadError || !event) {
+    return (
+      <div className="container mx-auto py-16">
+        <Card className="mx-auto max-w-xl">
+          <CardContent className="flex flex-col items-center py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertCircle className="size-6" aria-hidden="true" />
+            </span>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-foreground">
+              Unable to Load Checkout
+            </h1>
+            <p className="mt-2 max-w-md text-sm text-muted-foreground">
+              {eventLoadError ??
+                "No concert is currently available for checkout."}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Button
+                type="button"
+                onClick={() => void fetchLiveEvent()}
+                className="bg-brand text-brand-foreground hover:bg-brand/90"
+              >
+                <RefreshCw className="size-4" aria-hidden="true" />
+                <span>Retry</span>
+              </Button>
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                Return Home
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const eventRef = { id: event.id, slug: event.slug }
 
   return (
     <div className="container mx-auto py-10 lg:py-12">
@@ -216,7 +392,7 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      {totalSelectedTickets === 0 ? (
+      {totalSelectedForEvent === 0 ? (
         <Card className="mx-auto max-w-xl">
           <CardContent className="flex flex-col items-center py-12 text-center">
             <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">
@@ -230,7 +406,7 @@ export default function CheckoutPage() {
               {event.title} before proceeding to checkout.
             </p>
             <Link
-              href={`/events/${DEFAULT_EVENT_SLUG}`}
+              href={`/events/${event.slug}`}
               className="mt-6 inline-flex h-10 items-center justify-center rounded-lg bg-brand px-5 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90"
             >
               Browse Ticket Categories
@@ -238,7 +414,7 @@ export default function CheckoutPage() {
           </CardContent>
         </Card>
       ) : (
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={(e) => void handleSubmit(e)} noValidate>
           <div className="grid items-start gap-8 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-7 xl:col-span-8">
               {/* Editable Selected Tickets */}
@@ -252,16 +428,15 @@ export default function CheckoutPage() {
                 <CardContent className="space-y-4">
                   <div className="divide-y divide-border rounded-lg border border-border">
                     {selectedTiers.map((tier) => {
-                      const qty = quantities[tier.id] ?? 0
-                      const remaining = getRemainingForTier(event.slug, tier.id)
-                      const maxSelectable = getMaxSelectableForTier(
-                        event.slug,
-                        tier.id
+                      const qty = eventQuantities[tier.ticketTypeId] ?? 0
+                      const maxSelectable = Math.min(
+                        tier.maxPerOrder,
+                        tier.remaining
                       )
 
                       return (
                         <div
-                          key={tier.id}
+                          key={tier.ticketTypeId}
                           className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
                         >
                           <div className="min-w-0">
@@ -273,7 +448,7 @@ export default function CheckoutPage() {
                               <span className="font-mono tabular-nums">
                                 {formatCurrency(tier.priceCents)}
                               </span>{" "}
-                              each ({remaining} remaining)
+                              each ({tier.remaining} remaining)
                             </p>
                           </div>
 
@@ -287,7 +462,8 @@ export default function CheckoutPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                onClick={() => decrementTier(tier.id)}
+                                onClick={() => decrementTier(tier.ticketTypeId)}
+                                disabled={isSubmitting}
                                 aria-label={`Decrease ${tier.name} quantity`}
                               >
                                 <Minus className="size-3" aria-hidden="true" />
@@ -299,8 +475,14 @@ export default function CheckoutPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                onClick={() => incrementTier(tier.id)}
-                                disabled={qty >= maxSelectable}
+                                onClick={() =>
+                                  incrementTier(
+                                    tier.ticketTypeId,
+                                    maxSelectable,
+                                    eventRef
+                                  )
+                                }
+                                disabled={isSubmitting || qty >= maxSelectable}
                                 aria-label={`Increase ${tier.name} quantity`}
                               >
                                 <Plus className="size-3" aria-hidden="true" />
@@ -315,7 +497,15 @@ export default function CheckoutPage() {
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              onClick={() => setQuantity(tier.id, 0)}
+                              onClick={() =>
+                                setQuantity(
+                                  tier.ticketTypeId,
+                                  0,
+                                  maxSelectable,
+                                  eventRef
+                                )
+                              }
+                              disabled={isSubmitting}
                               aria-label={`Remove ${tier.name} tickets`}
                               className="text-muted-foreground hover:text-destructive"
                             >
@@ -333,18 +523,24 @@ export default function CheckoutPage() {
                         Add another tier:
                       </span>
                       {unselectedTiers.map((tier) => {
-                        const remaining = getRemainingForTier(
-                          event.slug,
-                          tier.id
+                        const maxSelectable = Math.min(
+                          tier.maxPerOrder,
+                          tier.remaining
                         )
                         return (
                           <Button
-                            key={tier.id}
+                            key={tier.ticketTypeId}
                             type="button"
                             variant="outline"
                             size="xs"
-                            disabled={remaining <= 0}
-                            onClick={() => incrementTier(tier.id)}
+                            disabled={isSubmitting || tier.remaining <= 0}
+                            onClick={() =>
+                              incrementTier(
+                                tier.ticketTypeId,
+                                maxSelectable,
+                                eventRef
+                              )
+                            }
                           >
                             <Plus className="size-3" aria-hidden="true" />
                             <span>
@@ -390,6 +586,7 @@ export default function CheckoutPage() {
                       autoComplete="name"
                       placeholder="Jordan Taylor"
                       value={customer.fullName}
+                      disabled={isSubmitting}
                       onChange={(e) =>
                         handleFieldChange("fullName", e.target.value)
                       }
@@ -419,6 +616,7 @@ export default function CheckoutPage() {
                         autoComplete="email"
                         placeholder="jordan@example.com"
                         value={customer.email}
+                        disabled={isSubmitting}
                         onChange={(e) =>
                           handleFieldChange("email", e.target.value)
                         }
@@ -444,6 +642,7 @@ export default function CheckoutPage() {
                         autoComplete="tel"
                         placeholder="+1 (206) 555-0199"
                         value={customer.phone}
+                        disabled={isSubmitting}
                         onChange={(e) =>
                           handleFieldChange("phone", e.target.value)
                         }
@@ -474,8 +673,8 @@ export default function CheckoutPage() {
                     <span>Payment Simulation</span>
                   </CardTitle>
                   <CardDescription>
-                    No real card is charged. Choose the simulated payment result
-                    to preview the corresponding booking state.
+                    No real card is charged. Reservations are created via the
+                    backend and finalized using the simulated payment API.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -501,6 +700,7 @@ export default function CheckoutPage() {
                             name="simulatedOutcome"
                             value={option.value}
                             checked={active}
+                            disabled={isSubmitting}
                             onChange={() => setSimulatedOutcome(option.value)}
                             className="sr-only"
                           />
@@ -531,7 +731,7 @@ export default function CheckoutPage() {
             <div className="lg:col-span-5 xl:col-span-4">
               <BookingSummary
                 event={event}
-                quantities={quantities}
+                quantities={eventQuantities}
                 footerSlot={
                   <Button
                     type="submit"
@@ -557,5 +757,28 @@ export default function CheckoutPage() {
         </form>
       )}
     </div>
+  )
+}
+
+export default function CheckoutPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="container mx-auto py-12">
+          <Skeleton className="h-8 w-48" />
+          <div className="mt-8 grid gap-8 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-7">
+              <Skeleton className="h-56 w-full rounded-xl" />
+              <Skeleton className="h-64 w-full rounded-xl" />
+            </div>
+            <div className="lg:col-span-5">
+              <Skeleton className="h-80 w-full rounded-xl" />
+            </div>
+          </div>
+        </div>
+      }
+    >
+      <CheckoutContent />
+    </React.Suspense>
   )
 }

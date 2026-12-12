@@ -7,10 +7,10 @@ import { VenueZoneMap } from "@/components/tickets/venue-zone-map"
 import { TicketTierCard } from "@/components/tickets/ticket-tier-card"
 import { BookingSummary } from "@/components/bookings/booking-summary"
 import { useBookingStore } from "@/lib/booking-store"
-import { ticketTierIdSchema, type ConcertEvent } from "@workspace/shared"
+import type { LiveConcertEvent, LiveTicketTier } from "@/lib/event-adapter"
 
 interface EventTicketSelectorProps {
-  event: ConcertEvent
+  event: LiveConcertEvent
   initialTier?: string
 }
 
@@ -20,28 +20,78 @@ export function EventTicketSelector({
 }: EventTicketSelectorProps) {
   const {
     isHydrated,
+    activeEventId,
     quantities,
-    totalSelectedTickets,
+    setActiveEvent,
     toggleTier,
     incrementTier,
     decrementTier,
     clearCart,
-    getRemainingForTier,
-    getMaxSelectableForTier,
   } = useBookingStore()
+
+  const eventRef = React.useMemo(
+    () => ({ id: event.id, slug: event.slug }),
+    [event.id, event.slug]
+  )
+
+  // Only show quantities belonging to this event.
+  const eventQuantities = React.useMemo(() => {
+    if (activeEventId && activeEventId !== event.id) {
+      return {}
+    }
+    return quantities
+  }, [activeEventId, event.id, quantities])
+
+  const eventSelectedTickets = React.useMemo(
+    () =>
+      event.tiers.reduce(
+        (sum, tier) => sum + (eventQuantities[tier.ticketTypeId] ?? 0),
+        0
+      ),
+    [event.tiers, eventQuantities]
+  )
 
   const preselectedRef = React.useRef(false)
 
   React.useEffect(() => {
-    if (!isHydrated || preselectedRef.current) {
+    if (!isHydrated) {
       return
     }
-    const parsedTier = ticketTierIdSchema.safeParse(initialTier)
-    if (parsedTier.success && totalSelectedTickets === 0) {
-      preselectedRef.current = true
-      incrementTier(parsedTier.data)
+    if (!activeEventId) {
+      setActiveEvent(eventRef)
     }
-  }, [incrementTier, initialTier, isHydrated, totalSelectedTickets])
+  }, [activeEventId, eventRef, isHydrated, setActiveEvent])
+
+  React.useEffect(() => {
+    if (!isHydrated || preselectedRef.current || !initialTier) {
+      return
+    }
+    const matchingTier = event.tiers.find(
+      (tier) =>
+        tier.ticketTypeId === initialTier || tier.zoneId === initialTier
+    )
+    if (matchingTier && eventSelectedTickets === 0) {
+      const maxAllowed = Math.min(
+        matchingTier.maxPerOrder,
+        matchingTier.remaining
+      )
+      if (maxAllowed > 0) {
+        preselectedRef.current = true
+        incrementTier(matchingTier.ticketTypeId, maxAllowed, eventRef)
+      }
+    }
+  }, [
+    event.tiers,
+    eventRef,
+    eventSelectedTickets,
+    incrementTier,
+    initialTier,
+    isHydrated,
+  ])
+
+  function getMaxSelectable(tier: LiveTicketTier): number {
+    return Math.min(tier.maxPerOrder, tier.remaining)
+  }
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-12">
@@ -57,7 +107,7 @@ export function EventTicketSelector({
             </p>
           </div>
 
-          {totalSelectedTickets > 0 && (
+          {eventSelectedTickets > 0 && (
             <Button
               type="button"
               variant="ghost"
@@ -73,9 +123,10 @@ export function EventTicketSelector({
 
         <VenueZoneMap
           event={event}
-          quantities={quantities}
-          onToggleTier={toggleTier}
-          getRemainingForTier={getRemainingForTier}
+          quantities={eventQuantities}
+          onToggleTier={(tier) =>
+            toggleTier(tier.ticketTypeId, getMaxSelectable(tier), eventRef)
+          }
         />
 
         <div className="space-y-3">
@@ -83,17 +134,22 @@ export function EventTicketSelector({
             Ticket Quantities &amp; Section Details
           </h3>
           <div className="space-y-3">
-            {event.tiers.map((tier) => (
-              <TicketTierCard
-                key={tier.id}
-                tier={tier}
-                quantity={quantities[tier.id] ?? 0}
-                remaining={getRemainingForTier(event.slug, tier.id)}
-                maxSelectable={getMaxSelectableForTier(event.slug, tier.id)}
-                onIncrement={() => incrementTier(tier.id)}
-                onDecrement={() => decrementTier(tier.id)}
-              />
-            ))}
+            {event.tiers.map((tier) => {
+              const maxSelectable = getMaxSelectable(tier)
+              return (
+                <TicketTierCard
+                  key={tier.ticketTypeId}
+                  tier={tier}
+                  quantity={eventQuantities[tier.ticketTypeId] ?? 0}
+                  remaining={tier.remaining}
+                  maxSelectable={maxSelectable}
+                  onIncrement={() =>
+                    incrementTier(tier.ticketTypeId, maxSelectable, eventRef)
+                  }
+                  onDecrement={() => decrementTier(tier.ticketTypeId)}
+                />
+              )
+            })}
           </div>
         </div>
       </div>
@@ -101,7 +157,7 @@ export function EventTicketSelector({
       <div className="lg:col-span-5 xl:col-span-4">
         <BookingSummary
           event={event}
-          quantities={quantities}
+          quantities={eventQuantities}
           showCheckoutAction
         />
       </div>

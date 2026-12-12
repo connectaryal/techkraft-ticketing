@@ -1,31 +1,39 @@
 "use client"
 
 import { createContext, useContext } from "react"
-import type {
-  BookingRecord,
-  BookingStatus,
-  SubmitBookingInput,
-  TicketQuantities,
-  TicketTierId,
-} from "@workspace/shared"
+import type { BookingResponse } from "@workspace/shared"
+
+export interface EventRef {
+  id: string
+  slug: string
+}
 
 export interface BookingStoreValue {
   isHydrated: boolean
-  activeEventSlug: string
-  quantities: TicketQuantities
+  activeEventId: string | null
+  activeEventSlug: string | null
+  quantities: Record<string, number>
   totalSelectedTickets: number
-  bookings: BookingRecord[]
-  toggleTier: (tierId: TicketTierId) => void
-  setQuantity: (tierId: TicketTierId, quantity: number) => void
-  incrementTier: (tierId: TicketTierId) => void
-  decrementTier: (tierId: TicketTierId) => void
+  setActiveEvent: (event: EventRef) => void
+  toggleTier: (
+    ticketTypeId: string,
+    maxAllowed: number,
+    event?: EventRef
+  ) => void
+  setQuantity: (
+    ticketTypeId: string,
+    quantity: number,
+    maxAllowed: number,
+    event?: EventRef
+  ) => void
+  incrementTier: (
+    ticketTypeId: string,
+    maxAllowed: number,
+    event?: EventRef
+  ) => void
+  decrementTier: (ticketTypeId: string) => void
   clearCart: () => void
-  loadBookingIntoCart: (booking: BookingRecord) => void
-  getRemainingForTier: (eventSlug: string, tierId: TicketTierId) => number
-  getMaxSelectableForTier: (eventSlug: string, tierId: TicketTierId) => number
-  getBookingById: (id: string) => BookingRecord | undefined
-  submitBooking: (input: SubmitBookingInput) => BookingRecord | null
-  updateBookingStatus: (id: string, status: BookingStatus) => void
+  loadBookingIntoCart: (booking: BookingResponse) => void
 }
 
 export const BookingStoreContext = createContext<BookingStoreValue | null>(null)

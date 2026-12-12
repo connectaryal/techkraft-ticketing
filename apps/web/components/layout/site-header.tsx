@@ -7,21 +7,22 @@ import { ArrowRight, Menu, Moon, Sun, Ticket, X } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
-import { DEFAULT_EVENT_SLUG, getFeaturedEvent } from "@/lib/mock-data"
+import { DEFAULT_EVENT_SLUG } from "@/lib/mock-data"
 import { useBookingStore } from "@/lib/booking-store"
-
-const NAV_ITEMS = [
-  { label: "Concert", href: "/" },
-  { label: "Tickets", href: `/events/${DEFAULT_EVENT_SLUG}` },
-  { label: "My Bookings", href: "/bookings" },
-]
 
 export function SiteHeader() {
   const pathname = usePathname()
-  const event = getFeaturedEvent()
   const { resolvedTheme, setTheme } = useTheme()
-  const { totalSelectedTickets, isHydrated } = useBookingStore()
+  const { totalSelectedTickets, activeEventSlug, isHydrated } =
+    useBookingStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const ticketsHref = `/events/${activeEventSlug ?? DEFAULT_EVENT_SLUG}`
+  const navItems = [
+    { label: "Concert", href: "/" },
+    { label: "Tickets", href: ticketsHref },
+    { label: "My Bookings", href: "/bookings" },
+  ]
 
   useEffect(() => {
     setMobileMenuOpen(false)
@@ -49,7 +50,7 @@ export function SiteHeader() {
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = isActive(item.href)
               return (
                 <Link
@@ -96,7 +97,7 @@ export function SiteHeader() {
             </Link>
           ) : (
             <Link
-              href={`/events/${event.slug}`}
+              href={ticketsHref}
               className="inline-flex h-12 items-center gap-2.5 rounded-lg bg-brand px-6 text-sm font-semibold text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Ticket className="size-4" aria-hidden="true" />
@@ -129,7 +130,7 @@ export function SiteHeader() {
           className="border-t border-border bg-background px-4 py-3 md:hidden"
         >
           <div className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = isActive(item.href)
               return (
                 <Link

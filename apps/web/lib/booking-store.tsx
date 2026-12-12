@@ -1,106 +1,43 @@
 "use client"
 
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import {
-  buildLineItems,
-  calculateSubtotalCents,
-  DEFAULT_EVENT_SLUG,
-  EMPTY_QUANTITIES,
-  getEventBySlug,
-  getFeaturedEvent,
-  getTotalTicketsCount,
-  INITIAL_MOCK_BOOKINGS,
-} from "./mock-data"
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react"
+import { liveCartStorageSchema, type BookingResponse } from "@workspace/shared"
 import {
-  bookingRecordListSchema,
-  cartStorageSchema,
-  type BookingRecord,
-  type BookingStatus,
-  type SubmitBookingInput,
-  type TicketQuantities,
-  type TicketTierId,
-} from "@workspace/shared"
+  BookingStoreContext,
+  useBookingStore,
+  type BookingStoreValue,
+  type EventRef,
+} from "./booking-context"
 
-const CART_STORAGE_KEY = "techkraft-ticketing:cart:v3"
-const BOOKINGS_STORAGE_KEY = "techkraft-ticketing:bookings:v1"
+const CART_STORAGE_KEY = "techkraft-ticketing:cart:v4"
 
-interface BookingStoreValue {
-  isHydrated: boolean
-  activeEventSlug: string
-  quantities: TicketQuantities
-  totalSelectedTickets: number
-  bookings: BookingRecord[]
-  toggleTier: (tierId: TicketTierId) => void
-  setQuantity: (tierId: TicketTierId, quantity: number) => void
-  incrementTier: (tierId: TicketTierId) => void
-  decrementTier: (tierId: TicketTierId) => void
-  clearCart: () => void
-  loadBookingIntoCart: (booking: BookingRecord) => void
-  getRemainingForTier: (eventSlug: string, tierId: TicketTierId) => number
-  getMaxSelectableForTier: (eventSlug: string, tierId: TicketTierId) => number
-  getBookingById: (id: string) => BookingRecord | undefined
-  submitBooking: (input: SubmitBookingInput) => BookingRecord | null
-  updateBookingStatus: (id: string, status: BookingStatus) => void
-}
-
-const BookingStoreContext = createContext<BookingStoreValue | null>(null)
-
-function getStatusNote(status: BookingStatus): string {
-  switch (status) {
-    case "CONFIRMED":
-      return "Payment verified and seats locked. Your digital passes are ready for gate check-in."
-    case "PENDING":
-      return "Tickets are temporarily reserved while we await payment confirmation from your provider."
-    case "FAILED":
-      return "Payment authorization was declined and no charge was captured. Reserved seats have been released."
-  }
-}
-
-function generateBookingReference(): string {
-  const randomDigits = Math.floor(1000 + Math.random() * 9000)
-  return `TK-2026-${randomDigits}`
-}
+export { useBookingStore }
 
 export function BookingProvider({ children }: { children: ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false)
-  const [activeEventSlug, setActiveEventSlug] =
-    useState<string>(DEFAULT_EVENT_SLUG)
-  const [quantities, setQuantities] =
-    useState<TicketQuantities>(EMPTY_QUANTITIES)
-  const [bookings, setBookings] =
-    useState<BookingRecord[]>(INITIAL_MOCK_BOOKINGS)
+  const [activeEventId, setActiveEventId] = useState<string | null>(null)
+  const [activeEventSlug, setActiveEventSlug] = useState<string | null>(null)
+  const [quantities, setQuantities] = useState<Record<string, number>>({})
 
   useEffect(() => {
     try {
       const savedCart = window.localStorage.getItem(CART_STORAGE_KEY)
       if (savedCart) {
-        const parsed = cartStorageSchema.safeParse(JSON.parse(savedCart))
+        const parsed = liveCartStorageSchema.safeParse(JSON.parse(savedCart))
         if (parsed.success) {
-          if (parsed.data.eventSlug) {
-            setActiveEventSlug(parsed.data.eventSlug)
-          }
-          if (parsed.data.quantities) {
-            setQuantities({
-              vip: parsed.data.quantities.vip ?? 0,
-              "front-row": parsed.data.quantities["front-row"] ?? 0,
-              "general-admission":
-                parsed.data.quantities["general-admission"] ?? 0,
-            })
-          }
-        }
-      }
-
-      const savedBookings = window.localStorage.getItem(BOOKINGS_STORAGE_KEY)
-      if (savedBookings) {
-        const parsedBookings = bookingRecordListSchema.safeParse(
-          JSON.parse(savedBookings)
-        )
-        if (parsedBookings.success && parsedBookings.data.length > 0) {
-          setBookings(parsedBookings.data)
+          setActiveEventId(parsed.data.eventId ?? null)
+          setActiveEventSlug(parsed.data.eventSlug ?? null)
+          setQuantities(parsed.data.quantities ?? {})
         }
       }
     } catch {
-      // Ignore malformed storage data and fall back to defaults.
+      // Ignore malformed storage data and fall back to empty cart.
     } finally {
       setIsHydrated(true)
     }
@@ -113,246 +50,169 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     try {
       window.localStorage.setItem(
         CART_STORAGE_KEY,
-        JSON.stringify({ eventSlug: activeEventSlug, quantities })
+        JSON.stringify({
+          eventId: activeEventId,
+          eventSlug: activeEventSlug,
+          quantities,
+        })
       )
     } catch {
       // Ignore storage quota errors.
     }
-  }, [activeEventSlug, isHydrated, quantities])
+  }, [activeEventId, activeEventSlug, isHydrated, quantities])
 
-  useEffect(() => {
-    if (!isHydrated) {
+  const setActiveEvent = useCallback((event: EventRef) => {
+    setActiveEventId((prevId) => {
+      if (prevId && prevId !== event.id) {
+        setQuantities({})
+      }
+      return event.id
+    })
+    setActiveEventSlug(event.slug)
+  }, [])
+
+  const applyEventContext = useCallback((event?: EventRef) => {
+    if (!event) {
       return
     }
-    try {
-      window.localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(bookings))
-    } catch {
-      // Ignore storage quota errors.
-    }
-  }, [bookings, isHydrated])
-
-  const getRemainingForTier = useCallback(
-    (eventSlug: string, tierId: TicketTierId): number => {
-      const event = getEventBySlug(eventSlug) ?? getFeaturedEvent()
-      const tier = event.tiers.find((t) => t.id === tierId)
-      if (!tier) {
-        return 0
+    setActiveEventId((prevId) => {
+      if (prevId && prevId !== event.id) {
+        setQuantities({})
       }
-
-      const initialIds = new Set(INITIAL_MOCK_BOOKINGS.map((b) => b.id))
-      const sessionReserved = bookings
-        .filter(
-          (booking) =>
-            !initialIds.has(booking.id) &&
-            booking.eventSlug === event.slug &&
-            (booking.status === "CONFIRMED" || booking.status === "PENDING")
-        )
-        .reduce((sum, booking) => {
-          const match = booking.items.find((item) => item.tierId === tierId)
-          return sum + (match?.quantity ?? 0)
-        }, 0)
-
-      return Math.max(0, tier.remaining - sessionReserved)
-    },
-    [bookings]
-  )
-
-  const getMaxSelectableForTier = useCallback(
-    (eventSlug: string, tierId: TicketTierId): number => {
-      const event = getEventBySlug(eventSlug) ?? getFeaturedEvent()
-      const tier = event.tiers.find((t) => t.id === tierId)
-      if (!tier) {
-        return 0
-      }
-      const remaining = getRemainingForTier(eventSlug, tierId)
-      return Math.min(tier.maxPerOrder, remaining)
-    },
-    [getRemainingForTier]
-  )
+      return event.id
+    })
+    setActiveEventSlug(event.slug)
+  }, [])
 
   const setQuantity = useCallback(
-    (tierId: TicketTierId, quantity: number) => {
-      const maxAllowed = getMaxSelectableForTier(activeEventSlug, tierId)
-      const clamped = Math.max(0, Math.min(maxAllowed, Math.floor(quantity)))
-      setQuantities((prev) => ({
-        ...prev,
-        [tierId]: clamped,
-      }))
+    (
+      ticketTypeId: string,
+      quantity: number,
+      maxAllowed: number,
+      event?: EventRef
+    ) => {
+      applyEventContext(event)
+      const clamped = Math.max(
+        0,
+        Math.min(Math.max(0, maxAllowed), Math.floor(quantity))
+      )
+      setQuantities((prev) => {
+        const base =
+          event && activeEventId && activeEventId !== event.id ? {} : prev
+        if (clamped === 0) {
+          const next = { ...base }
+          delete next[ticketTypeId]
+          return next
+        }
+        return { ...base, [ticketTypeId]: clamped }
+      })
     },
-    [activeEventSlug, getMaxSelectableForTier]
+    [activeEventId, applyEventContext]
   )
 
   const toggleTier = useCallback(
-    (tierId: TicketTierId) => {
-      const maxAllowed = getMaxSelectableForTier(activeEventSlug, tierId)
+    (ticketTypeId: string, maxAllowed: number, event?: EventRef) => {
+      applyEventContext(event)
       setQuantities((prev) => {
-        const current = prev[tierId] ?? 0
+        const base =
+          event && activeEventId && activeEventId !== event.id ? {} : prev
+        const current = base[ticketTypeId] ?? 0
         if (current > 0) {
-          return { ...prev, [tierId]: 0 }
+          const next = { ...base }
+          delete next[ticketTypeId]
+          return next
         }
-        return { ...prev, [tierId]: maxAllowed > 0 ? 1 : 0 }
+        if (maxAllowed <= 0) {
+          return base
+        }
+        return { ...base, [ticketTypeId]: 1 }
       })
     },
-    [activeEventSlug, getMaxSelectableForTier]
+    [activeEventId, applyEventContext]
   )
 
   const incrementTier = useCallback(
-    (tierId: TicketTierId) => {
-      const maxAllowed = getMaxSelectableForTier(activeEventSlug, tierId)
-      setQuantities((prev) => ({
-        ...prev,
-        [tierId]: Math.min(maxAllowed, (prev[tierId] ?? 0) + 1),
-      }))
+    (ticketTypeId: string, maxAllowed: number, event?: EventRef) => {
+      applyEventContext(event)
+      setQuantities((prev) => {
+        const base =
+          event && activeEventId && activeEventId !== event.id ? {} : prev
+        const nextQty = Math.min(
+          Math.max(0, maxAllowed),
+          (base[ticketTypeId] ?? 0) + 1
+        )
+        if (nextQty <= 0) {
+          return base
+        }
+        return { ...base, [ticketTypeId]: nextQty }
+      })
     },
-    [activeEventSlug, getMaxSelectableForTier]
+    [activeEventId, applyEventContext]
   )
 
-  const decrementTier = useCallback((tierId: TicketTierId) => {
-    setQuantities((prev) => ({
-      ...prev,
-      [tierId]: Math.max(0, (prev[tierId] ?? 0) - 1),
-    }))
+  const decrementTier = useCallback((ticketTypeId: string) => {
+    setQuantities((prev) => {
+      const nextQty = Math.max(0, (prev[ticketTypeId] ?? 0) - 1)
+      if (nextQty === 0) {
+        const next = { ...prev }
+        delete next[ticketTypeId]
+        return next
+      }
+      return { ...prev, [ticketTypeId]: nextQty }
+    })
   }, [])
 
   const clearCart = useCallback(() => {
-    setQuantities(EMPTY_QUANTITIES)
+    setQuantities({})
   }, [])
 
-  const loadBookingIntoCart = useCallback(
-    (booking: BookingRecord) => {
-      const nextQuantities: TicketQuantities = { ...EMPTY_QUANTITIES }
-      for (const item of booking.items) {
-        const maxAllowed = getMaxSelectableForTier(
-          booking.eventSlug,
-          item.tierId
-        )
-        nextQuantities[item.tierId] = Math.min(maxAllowed, item.quantity)
-      }
-      setActiveEventSlug(booking.eventSlug)
-      setQuantities(nextQuantities)
-    },
-    [getMaxSelectableForTier]
-  )
-
-  const getBookingById = useCallback(
-    (id: string) => bookings.find((booking) => booking.id === id),
-    [bookings]
-  )
-
-  const submitBooking = useCallback(
-    ({
-      eventSlug = activeEventSlug,
-      customer,
-      simulatedOutcome,
-    }: SubmitBookingInput): BookingRecord | null => {
-      const event = getEventBySlug(eventSlug) ?? getFeaturedEvent()
-      const items = buildLineItems(event, quantities)
-      if (items.length === 0) {
-        return null
-      }
-
-      for (const item of items) {
-        const remaining = getRemainingForTier(event.slug, item.tierId)
-        if (item.quantity > remaining) {
-          return null
-        }
-      }
-
-      const subtotalCents = calculateSubtotalCents(event, quantities)
-      const serviceFeeCents = 0
-      const totalCents = subtotalCents + serviceFeeCents
-      const id = `bk-${Date.now().toString(36)}`
-
-      const record: BookingRecord = {
-        id,
-        reference: generateBookingReference(),
-        eventSlug: event.slug,
-        eventTitle: event.title,
-        eventDate: `${event.dayOfWeek}, ${event.displayDate}`,
-        eventTime: event.showTime,
-        venueName: event.venueName,
-        city: event.city,
-        status: simulatedOutcome,
-        items,
-        subtotalCents,
-        serviceFeeCents,
-        totalCents,
-        customer: {
-          fullName: customer.fullName.trim(),
-          email: customer.email.trim(),
-          phone: customer.phone.trim(),
-        },
-        createdAtISO: new Date().toISOString(),
-        statusNote: getStatusNote(simulatedOutcome),
-      }
-
-      setBookings((prev) => [record, ...prev])
-      if (simulatedOutcome !== "FAILED") {
-        setQuantities(EMPTY_QUANTITIES)
-      }
-      return record
-    },
-    [activeEventSlug, getRemainingForTier, quantities]
-  )
-
-  const updateBookingStatus = useCallback(
-    (id: string, status: BookingStatus) => {
-      setBookings((prev) =>
-        prev.map((booking) =>
-          booking.id === id
-            ? {
-                ...booking,
-                status,
-                statusNote: getStatusNote(status),
-              }
-            : booking
-        )
-      )
-    },
-    []
-  )
+  const loadBookingIntoCart = useCallback((booking: BookingResponse) => {
+    const nextQuantities: Record<string, number> = {}
+    for (const item of booking.items) {
+      nextQuantities[item.ticketTypeId] = item.quantity
+    }
+    setActiveEventId(booking.eventId)
+    setActiveEventSlug(booking.event?.slug ?? null)
+    setQuantities(nextQuantities)
+  }, [])
 
   const totalSelectedTickets = useMemo(
-    () => getTotalTicketsCount(quantities),
+    () =>
+      Object.values(quantities).reduce(
+        (sum, count) => sum + (count > 0 ? count : 0),
+        0
+      ),
     [quantities]
   )
 
   const value = useMemo<BookingStoreValue>(
     () => ({
       isHydrated,
+      activeEventId,
       activeEventSlug,
       quantities,
       totalSelectedTickets,
-      bookings,
+      setActiveEvent,
       toggleTier,
       setQuantity,
       incrementTier,
       decrementTier,
       clearCart,
       loadBookingIntoCart,
-      getRemainingForTier,
-      getMaxSelectableForTier,
-      getBookingById,
-      submitBooking,
-      updateBookingStatus,
     }),
     [
+      activeEventId,
       activeEventSlug,
-      bookings,
       clearCart,
       decrementTier,
-      getBookingById,
-      getMaxSelectableForTier,
-      getRemainingForTier,
       incrementTier,
       isHydrated,
       loadBookingIntoCart,
       quantities,
+      setActiveEvent,
       setQuantity,
-      submitBooking,
       toggleTier,
       totalSelectedTickets,
-      updateBookingStatus,
     ]
   )
 
@@ -361,12 +221,4 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       {children}
     </BookingStoreContext.Provider>
   )
-}
-
-export function useBookingStore() {
-  const context = useContext(BookingStoreContext)
-  if (!context) {
-    throw new Error("useBookingStore must be used inside a BookingProvider")
-  }
-  return context
 }

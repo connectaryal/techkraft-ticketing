@@ -1,8 +1,8 @@
 import { Clock, Info } from "lucide-react"
-import type { ConcertEvent } from "@workspace/shared"
+import type { LiveConcertEvent } from "@/lib/event-adapter"
 
 interface EventInfoPanelProps {
-  event: ConcertEvent
+  event: LiveConcertEvent
 }
 
 export function EventInfoPanel({ event }: EventInfoPanelProps) {

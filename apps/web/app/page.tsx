@@ -1,14 +1,126 @@
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowRight, Calendar, Clock, MapPin, Music2, Ticket } from "lucide-react"
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  Clock,
+  MapPin,
+  Music2,
+  Ticket,
+} from "lucide-react"
+import { Card, CardContent } from "@workspace/ui/components/card"
 import { Heading } from "@workspace/ui/components/heading"
 import { EventInfoPanel } from "@/components/events/event-info-panel"
 import { TicketTierPreviewGrid } from "@/components/tickets/ticket-tier-preview-grid"
-import { formatCurrency, getFeaturedEvent } from "@/lib/mock-data"
+import {
+  ApiClientError,
+  getEventBySlug,
+  getEvents,
+} from "@/lib/api-client"
+import { adaptEventDetail, type LiveConcertEvent } from "@/lib/event-adapter"
+import { formatCurrency, formatEventDateParts } from "@/lib/formatters"
+import type { EventSummary } from "@workspace/shared"
 
-export default function HomePage() {
-  const event = getFeaturedEvent()
-  const lowestPrice = Math.min(...event.tiers.map((tier) => tier.priceCents))
+export const dynamic = "force-dynamic"
+
+interface HomePageData {
+  featuredEvent: LiveConcertEvent | null
+  otherEvents: EventSummary[]
+  errorMessage: string | null
+}
+
+async function loadHomePageData(): Promise<HomePageData> {
+  try {
+    const events = await getEvents()
+    if (events.length === 0) {
+      return { featuredEvent: null, otherEvents: [], errorMessage: null }
+    }
+
+    const primarySummary = events[0]!
+    const primaryDetail = await getEventBySlug(primarySummary.slug)
+
+    return {
+      featuredEvent: adaptEventDetail(primaryDetail),
+      otherEvents: events.slice(1),
+      errorMessage: null,
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiClientError
+        ? error.message
+        : "Unable to load concerts right now. Please try again shortly."
+    return {
+      featuredEvent: null,
+      otherEvents: [],
+      errorMessage: message,
+    }
+  }
+}
+
+export default async function HomePage() {
+  const { featuredEvent: event, otherEvents, errorMessage } =
+    await loadHomePageData()
+
+  if (errorMessage) {
+    return (
+      <div className="container mx-auto py-16">
+        <Card className="mx-auto max-w-xl">
+          <CardContent className="flex flex-col items-center py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertCircle className="size-6" aria-hidden="true" />
+            </span>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-foreground">
+              Box Office Temporarily Unavailable
+            </h1>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              {errorMessage}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90"
+              >
+                Retry
+              </Link>
+              <Link
+                href="/bookings"
+                className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                My Bookings
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (!event) {
+    return (
+      <div className="container mx-auto py-16">
+        <Card className="mx-auto max-w-xl">
+          <CardContent className="flex flex-col items-center py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+              <Ticket className="size-6" aria-hidden="true" />
+            </span>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-foreground">
+              No Concerts On Sale Yet
+            </h1>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              There are currently no published concerts available for booking.
+              Check back soon for upcoming live releases.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const lowestPrice =
+    event.tiers.length > 0
+      ? Math.min(...event.tiers.map((tier) => tier.priceCents))
+      : 0
   const totalRemaining = event.tiers.reduce(
     (sum, tier) => sum + tier.remaining,
     0
@@ -40,7 +152,7 @@ export default function HomePage() {
                   className="size-1.5 rounded-full bg-emerald-400"
                   aria-hidden="true"
                 />
-                On Sale Now
+                {totalRemaining > 0 ? "On Sale Now" : "Sold Out"}
               </span>
               <span className="text-white/25" aria-hidden="true">
                 /
@@ -81,9 +193,11 @@ export default function HomePage() {
                 >
                   <Ticket className="size-4" aria-hidden="true" />
                   <span>Get Tickets</span>
-                  <span className="border-l border-white/25 pl-2.5 font-mono text-xs font-normal tabular-nums opacity-95">
-                    From {formatCurrency(lowestPrice)}
-                  </span>
+                  {lowestPrice > 0 && (
+                    <span className="border-l border-white/25 pl-2.5 font-mono text-xs font-normal tabular-nums opacity-95">
+                      From {formatCurrency(lowestPrice)}
+                    </span>
+                  )}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
 
@@ -117,9 +231,9 @@ export default function HomePage() {
                   {event.tiers.map((tier) => {
                     const isLowStock = tier.remaining <= 25
                     return (
-                      <li key={tier.id}>
+                      <li key={tier.ticketTypeId}>
                         <Link
-                          href={`/events/${event.slug}`}
+                          href={`/events/${event.slug}?tier=${encodeURIComponent(tier.ticketTypeId)}`}
                           className="group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none"
                         >
                           <div className="min-w-0">
@@ -217,8 +331,8 @@ export default function HomePage() {
                 Ticket Categories
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Three distinct acoustic zones inside {event.venueName}. Choose
-                one tier or combine seats across sections in a single order.
+                Live ticket categories inside {event.venueName}. Choose one tier
+                or combine seats across sections in a single order.
               </p>
             </div>
             <Link
@@ -233,6 +347,54 @@ export default function HomePage() {
           <TicketTierPreviewGrid event={event} />
         </div>
       </section>
+
+      {/* Additional Concerts (when multiple events are published) */}
+      {otherEvents.length > 0 && (
+        <section className="border-b border-border bg-background">
+          <div className="container py-14">
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              More Concerts On Sale
+            </h2>
+            <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {otherEvents.map((item) => {
+                const dateParts = formatEventDateParts(item.startDate)
+                return (
+                  <Card
+                    key={item.id}
+                    className="transition-colors hover:border-foreground/25"
+                  >
+                    <CardContent className="flex h-full flex-col justify-between gap-4 p-6">
+                      <div className="space-y-2">
+                        <p className="font-mono text-xs uppercase tracking-wider text-brand">
+                          {dateParts.displayDate}
+                        </p>
+                        <h3 className="font-heading text-lg font-semibold text-foreground">
+                          {item.title}
+                        </h3>
+                        <p className="line-clamp-2 text-sm text-muted-foreground">
+                          {item.description}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
+                        <span>
+                          {item.venue} · {item.location}
+                        </span>
+                        <Link
+                          href={`/events/${item.slug}`}
+                          className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:opacity-80"
+                        >
+                          <span>Tickets</span>
+                          <ArrowRight className="size-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Featured Concert & Venue */}
       <section className="border-b border-border bg-secondary/35">
@@ -257,7 +419,7 @@ export default function HomePage() {
               </div>
 
               <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Staged for Harbor Hall&apos;s cedar acoustics
+                Staged at {event.venueName}
               </h2>
 
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -293,7 +455,7 @@ export default function HomePage() {
 
       {/* Schedule & Venue Information */}
       <section className="bg-background">
-        <div className="container py-16 ">
+        <div className="container py-16">
           <EventInfoPanel event={event} />
         </div>
       </section>

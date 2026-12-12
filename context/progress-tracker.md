@@ -2,22 +2,22 @@
 
 This document tracks the active implementation phase, feature completion status, active work, and verified roadmap for **TechKraft Ticket Booking (TechKraft Live)**. Update this file only after verifying actual repository changes.
 
-**Last updated:** 2026-12-12 — Completed Step 8 (Payment Simulation & Reservation Expiration): implemented `POST /api/v1/bookings/:id/pay`, configurable reservation expiration (`RESERVATION_EXPIRATION_SECONDS`, `EXPIRATION_SWEEP_INTERVAL_MS`), `BookingExpirationScheduler`, row-locked single terminal transitions (`PENDING` → `CONFIRMED` / `FAILED` / `EXPIRED`), unit tests, and real PostgreSQL integration/concurrency tests.
+**Last updated:** 2026-12-12 — Completed Step 9 (Frontend and Backend Integration): added centralized typed API client (`apps/web/lib/api-client.ts`), added read-only `GET /api/v1/bookings` & `GET /api/v1/bookings/:id` endpoints with event metadata, and integrated `/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, and `/bookings` against the live NestJS + PostgreSQL API.
 
 ---
 
 ## Current Phase
 
-- **Phase:** Step 8 Complete — Payment Simulation & Booking Lifecycle Verified
-- **Current Goal:** Step 8 (`POST /api/v1/bookings/:id/pay` and race-safe reservation expiration) is verified against PostgreSQL with unit, integration, and concurrency tests. Ready for Step 9 (Frontend API Integration) upon approval.
+- **Phase:** Step 9 Complete — Frontend & Backend Integration Verified
+- **Current Goal:** All frontend pages (`/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, `/bookings`) are integrated with the NestJS `/api/v1` API with loading, empty, and error states, idempotency keys, and server-calculated totals. Ready for Step 10 (Testing, Documentation & Submission) upon approval.
 
 ---
 
 ## Active Claims (In Progress)
 
-| Unit / Feature                         | Claimed By | Branch / Scope                                       | Status         |
-| -------------------------------------- | ---------- | ---------------------------------------------------- | -------------- |
-| Payment Simulation & Booking Lifecycle | Step 8     | `main` (`apps/api/src/bookings`, `packages/shared`)  | ✅ Verified    |
+| Unit / Feature                         | Claimed By | Branch / Scope                                                  | Status         |
+| -------------------------------------- | ---------- | --------------------------------------------------------------- | -------------- |
+| Frontend & Backend API Integration     | Step 9     | `main` (`apps/web`, `apps/api/src/bookings`, `packages/shared`) | ✅ Verified    |
 
 ---
 
@@ -38,12 +38,12 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 
 | Feature                                    | Status      | Notes                                                                                     |
 | ------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------- |
-| Home Page (`/`)                            | ✅ Complete | Concert hero, featured event, ticket preview, navigation, and footer                      |
-| Event Details Page (`/events/[slug]`)      | ✅ Complete | Event details, venue info, ticket tiers, quantity selectors, and dynamic booking summary  |
-| Checkout Page (`/checkout`)                | ✅ Complete | Customer form, Zod validation, order summary, price breakdown, and mock submission        |
-| Booking Result Page (`/booking/[id]`)      | ⚠️ Partial  | Renders `PENDING`, `CONFIRMED`, and `FAILED` states; `EXPIRED` state and live API pending |
-| My Bookings Page (`/bookings`)             | ✅ Complete | Booking history list, status filters, detail links, and empty state (mock-backed)         |
-| Static Mock Data & Client Booking Store    | ✅ Complete | Centralized in `apps/web/lib/mock-data.ts` and `apps/web/lib/booking-store.tsx`           |
+| Home Page (`/`)                            | ✅ Complete | Server Component fetching live events & availability (`GET /events`, `GET /events/:slug`) with loading, empty, and error states |
+| Event Details Page (`/events/[slug]`)      | ✅ Complete | Server Component fetching live ticket tiers & availability (`GET /events/:slug`) with `loading.tsx`, `404`, and error states |
+| Checkout Page (`/checkout`)                | ✅ Complete | Live event availability, customer validation, idempotency-key lifecycle, `POST /bookings`, and `POST /bookings/:id/pay` |
+| Booking Result Page (`/booking/[id]`)      | ✅ Complete | Fetches authoritative `GET /bookings/:id`, renders `PENDING`, `CONFIRMED`, `FAILED`, and `EXPIRED`, and triggers live payment simulation |
+| My Bookings Page (`/bookings`)             | ✅ Complete | Fetches live booking history (`GET /bookings`) with `ALL`/`CONFIRMED`/`PENDING`/`FAILED`/`EXPIRED` filters, loading, empty, and error states |
+| API Client & Cart Store (`apps/web/lib`)   | ✅ Complete | Centralized typed `api-client.ts`, `event-adapter.ts`, `idempotency.ts`, and `ticketTypeId`-based `booking-store.tsx` |
 
 ### 3. Database & Backend Core (`packages/db` & `apps/api`)
 
@@ -59,7 +59,7 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 | Feature                                      | Status         | Notes                                                                                                  |
 | -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `POST /api/v1/bookings` (Atomic Reservation) | ✅ Complete    | Verified `BookingsModule`, deterministic `SELECT ... FOR UPDATE` locking, server-side pricing snapshots, DB-backed idempotency, configurable `RESERVATION_EXPIRATION_SECONDS` |
-| `GET /api/v1/bookings` & `/bookings/:id`     | ❌ Planned     | Booking lookup and history endpoints not yet added to `BookingsController`                             |
+| `GET /api/v1/bookings` & `/bookings/:id`     | ✅ Complete    | Read-only booking history and single-booking lookup returning authoritative state and event summary    |
 | Payment Simulation (`CONFIRMED` / `FAILED`)  | ✅ Complete    | `POST /api/v1/bookings/:id/pay` with strict `simulatePaymentSchema`, booking + ticket-type row locks (`reserved` → `sold` or `reserved` → `available`), rejects client prices/totals |
 | Reservation Expiration & Worker/Scheduler    | ✅ Complete    | `BookingsService.expireExpiredBookings()` + `BookingExpirationScheduler` (`EXPIRATION_SWEEP_INTERVAL_MS`), safe repeated sweeps and lazy expiration on overdue payment attempts |
 | Concurrent Finalization vs Expiration Tests  | ✅ Complete    | Verified with `booking.helpers.spec.ts` (5 unit tests) and `bookings-lifecycle.e2e-spec.ts` (10 PostgreSQL integration/concurrency tests covering payment vs expiration & concurrent payments) |
@@ -68,7 +68,7 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 
 | Feature                                    | Status      | Notes                                                                                     |
 | ------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------- |
-| Frontend ↔ Backend API Integration         | ❌ Planned  | Replace `apps/web` mock data and store with live `/api/v1` endpoints                      |
+| Frontend ↔ Backend API Integration         | ✅ Complete | Live `/api/v1` integration across `/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, and `/bookings` |
 | Full Test Suite Verification               | ❌ Planned  | Unit, API integration, PostgreSQL concurrency/idempotency/lifecycle, and frontend tests   |
 | Quality Gates (`lint`, `typecheck`, `build`) | ❌ Planned  | Final full-monorepo verification after integration                                        |
 | Submission Docs (`README`, Architecture, Scaling) | ❌ Planned | Setup guide, API/DB docs, architectural tradeoffs, scaling & performance discussion       |

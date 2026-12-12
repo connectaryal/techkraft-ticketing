@@ -1,28 +1,23 @@
-"use client"
-
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { Badge } from "@workspace/ui/components/badge"
-import type { ConcertEvent } from "@workspace/shared"
-import { formatCurrency } from "@/lib/mock-data"
-import { useBookingStore } from "@/lib/booking-store"
+import type { LiveConcertEvent } from "@/lib/event-adapter"
+import { formatCurrency } from "@/lib/formatters"
 
 interface TicketTierPreviewGridProps {
-  event: ConcertEvent
+  event: LiveConcertEvent
 }
 
 export function TicketTierPreviewGrid({ event }: TicketTierPreviewGridProps) {
-  const { getRemainingForTier } = useBookingStore()
-
   return (
     <div className="mt-8 grid gap-5 md:grid-cols-3">
       {event.tiers.map((tier) => {
-        const remaining = getRemainingForTier(event.slug, tier.id)
+        const remaining = tier.remaining
         const isSoldOut = remaining <= 0
 
         return (
           <div
-            key={tier.id}
+            key={tier.ticketTypeId}
             className="flex flex-col justify-between rounded-xl border border-border bg-card p-6 transition-colors hover:border-foreground/25"
           >
             <div>
@@ -56,7 +51,7 @@ export function TicketTierPreviewGrid({ event }: TicketTierPreviewGridProps) {
               )}
 
               <Link
-                href={`/events/${event.slug}?tier=${tier.id}`}
+                href={`/events/${event.slug}?tier=${encodeURIComponent(tier.ticketTypeId)}`}
                 className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-foreground transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>{isSoldOut ? "View hall" : "Select"}</span>

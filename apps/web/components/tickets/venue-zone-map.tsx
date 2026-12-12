@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react"
 import { Check } from "lucide-react"
 import { cn } from "@workspace/ui/lib/utils"
-import { formatCurrency } from "@/lib/mock-data"
-import type { ConcertEvent, TicketQuantities, TicketTierId } from "@workspace/shared"
+import type { TicketTierId } from "@workspace/shared"
+import type { LiveConcertEvent, LiveTicketTier } from "@/lib/event-adapter"
+import { formatCurrency } from "@/lib/formatters"
 
 interface VenueZoneMapProps {
-  event: ConcertEvent
-  quantities: TicketQuantities
-  onToggleTier: (tierId: TicketTierId) => void
-  getRemainingForTier: (eventSlug: string, tierId: TicketTierId) => number
+  event: LiveConcertEvent
+  quantities: Record<string, number>
+  onToggleTier: (tier: LiveTicketTier) => void
 }
 
 interface ZoneGeometry {
@@ -68,20 +68,22 @@ export function VenueZoneMap({
   event,
   quantities,
   onToggleTier,
-  getRemainingForTier,
 }: VenueZoneMapProps) {
-  const [hoveredTierId, setHoveredTierId] = useState<TicketTierId | null>(
-    null
-  )
+  const [hoveredTierId, setHoveredTierId] = useState<string | null>(null)
 
-  const tiersById = useMemo(
-    () => new Map(event.tiers.map((tier) => [tier.id, tier])),
-    [event.tiers]
-  )
+  const tiersByZoneId = useMemo(() => {
+    const map = new Map<TicketTierId, LiveTicketTier>()
+    for (const tier of event.tiers) {
+      if (tier.zoneId) {
+        map.set(tier.zoneId, tier)
+      }
+    }
+    return map
+  }, [event.tiers])
 
   function handleKeyDown(
     eventKey: React.KeyboardEvent<SVGGElement>,
-    tierId: TicketTierId,
+    tier: LiveTicketTier,
     disabled: boolean
   ) {
     if (disabled) {
@@ -89,7 +91,7 @@ export function VenueZoneMap({
     }
     if (eventKey.key === "Enter" || eventKey.key === " ") {
       eventKey.preventDefault()
-      onToggleTier(tierId)
+      onToggleTier(tier)
     }
   }
 
@@ -184,20 +186,20 @@ export function VenueZoneMap({
 
           {/* Interactive Concert Zones */}
           {ZONE_GEOMETRIES.map((zone) => {
-            const tier = tiersById.get(zone.tierId)
+            const tier = tiersByZoneId.get(zone.tierId)
             if (!tier) {
               return null
             }
 
-            const qty = quantities[zone.tierId] ?? 0
-            const remaining = getRemainingForTier(event.slug, zone.tierId)
+            const qty = quantities[tier.ticketTypeId] ?? 0
+            const remaining = tier.remaining
             const isSoldOut = remaining <= 0
             const isSelected = qty > 0
-            const isHovered = hoveredTierId === zone.tierId
+            const isHovered = hoveredTierId === tier.ticketTypeId
 
             return (
               <g
-                key={zone.tierId}
+                key={tier.ticketTypeId}
                 role="button"
                 tabIndex={isSoldOut ? -1 : 0}
                 aria-disabled={isSoldOut}
@@ -205,13 +207,13 @@ export function VenueZoneMap({
                 aria-label={`${tier.name}, ${tier.sectionLabel}, ${formatCurrency(tier.priceCents)}, ${remaining} remaining${isSelected ? `, ${qty} selected` : ""}`}
                 onClick={() => {
                   if (!isSoldOut) {
-                    onToggleTier(zone.tierId)
+                    onToggleTier(tier)
                   }
                 }}
-                onKeyDown={(e) => handleKeyDown(e, zone.tierId, isSoldOut)}
-                onMouseEnter={() => setHoveredTierId(zone.tierId)}
+                onKeyDown={(e) => handleKeyDown(e, tier, isSoldOut)}
+                onMouseEnter={() => setHoveredTierId(tier.ticketTypeId)}
                 onMouseLeave={() => setHoveredTierId(null)}
-                onFocus={() => setHoveredTierId(zone.tierId)}
+                onFocus={() => setHoveredTierId(tier.ticketTypeId)}
                 onBlur={() => setHoveredTierId(null)}
                 className={cn(
                   "outline-none transition-opacity",
@@ -359,18 +361,18 @@ export function VenueZoneMap({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
             {event.tiers.map((tier) => {
-              const qty = quantities[tier.id] ?? 0
-              const remaining = getRemainingForTier(event.slug, tier.id)
+              const qty = quantities[tier.ticketTypeId] ?? 0
+              const remaining = tier.remaining
               const isSelected = qty > 0
               const isSoldOut = remaining <= 0
 
               return (
                 <button
-                  key={tier.id}
+                  key={tier.ticketTypeId}
                   type="button"
                   disabled={isSoldOut}
-                  onClick={() => onToggleTier(tier.id)}
-                  onMouseEnter={() => setHoveredTierId(tier.id)}
+                  onClick={() => onToggleTier(tier)}
+                  onMouseEnter={() => setHoveredTierId(tier.ticketTypeId)}
                   onMouseLeave={() => setHoveredTierId(null)}
                   className={cn(
                     "inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

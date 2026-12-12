@@ -60,6 +60,8 @@ export const eventSummarySchema = z.object({
 })
 export type EventSummary = z.infer<typeof eventSummarySchema>
 
+export const eventSummaryListSchema = z.array(eventSummarySchema)
+
 export const eventDetailSchema = eventSummarySchema.extend({
   ticketTypes: z.array(ticketTypeAvailabilitySchema),
 })

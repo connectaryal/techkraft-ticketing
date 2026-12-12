@@ -3,19 +3,19 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowRight, Calendar, MapPin, ShieldCheck, Ticket } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
-import { Separator } from "@workspace/ui/components/separator"
 import {
-  buildLineItems,
-  calculateSubtotalCents,
-  formatExactCurrency,
-  getTotalTicketsCount,
-} from "@/lib/mock-data"
-import type { ConcertEvent, TicketQuantities } from "@workspace/shared"
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import { Separator } from "@workspace/ui/components/separator"
+import type { LiveConcertEvent } from "@/lib/event-adapter"
+import { formatExactCurrency } from "@/lib/formatters"
 
 interface BookingSummaryProps {
-  event: ConcertEvent
-  quantities: TicketQuantities
+  event: LiveConcertEvent
+  quantities: Record<string, number>
   showCheckoutAction?: boolean
   footerSlot?: React.ReactNode
 }
@@ -26,11 +26,20 @@ export function BookingSummary({
   showCheckoutAction = false,
   footerSlot,
 }: BookingSummaryProps) {
-  const items = buildLineItems(event, quantities)
-  const totalTickets = getTotalTicketsCount(quantities)
-  const subtotalCents = calculateSubtotalCents(event, quantities)
-  const serviceFeeCents = 0
-  const totalCents = subtotalCents + serviceFeeCents
+  const items = event.tiers
+    .filter((tier) => (quantities[tier.ticketTypeId] ?? 0) > 0)
+    .map((tier) => ({
+      ticketTypeId: tier.ticketTypeId,
+      tierName: tier.name,
+      unitPriceCents: tier.priceCents,
+      quantity: quantities[tier.ticketTypeId] ?? 0,
+    }))
+
+  const totalTickets = items.reduce((sum, item) => sum + item.quantity, 0)
+  const estimatedSubtotalCents = items.reduce(
+    (sum, item) => sum + item.unitPriceCents * item.quantity,
+    0
+  )
 
   return (
     <Card className="sticky top-24">
@@ -66,14 +75,14 @@ export function BookingSummary({
               No tickets selected yet
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Choose one or more ticket tiers to calculate your total.
+              Choose one or more ticket tiers to preview your order.
             </p>
           </div>
         ) : (
           <div className="space-y-3">
             {items.map((item) => (
               <div
-                key={item.tierId}
+                key={item.ticketTypeId}
                 className="flex items-start justify-between gap-3 text-sm"
               >
                 <div>
@@ -95,35 +104,39 @@ export function BookingSummary({
         <div className="space-y-2 text-sm">
           <div className="flex items-center justify-between text-muted-foreground">
             <span>
-              Subtotal ({totalTickets}{" "}
+              Estimated subtotal ({totalTickets}{" "}
               {totalTickets === 1 ? "ticket" : "tickets"})
             </span>
             <span className="font-mono tabular-nums text-foreground">
-              {formatExactCurrency(subtotalCents)}
+              {formatExactCurrency(estimatedSubtotalCents)}
             </span>
           </div>
           <div className="flex items-center justify-between text-muted-foreground">
             <span>Box office fee</span>
             <span className="font-mono tabular-nums text-foreground">
-              {formatExactCurrency(serviceFeeCents)}
+              {formatExactCurrency(0)}
             </span>
           </div>
           <Separator className="my-2" />
           <div className="flex items-baseline justify-between pt-1">
             <span className="text-base font-semibold text-foreground">
-              Total
+              Estimated Total
             </span>
             <span className="font-mono text-xl font-semibold tracking-tight text-foreground tabular-nums">
-              {formatExactCurrency(totalCents)}
+              {formatExactCurrency(estimatedSubtotalCents)}
             </span>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Final total is calculated and locked by the box-office server when
+            you place your reservation.
+          </p>
         </div>
 
         {showCheckoutAction && (
           <div className="pt-1">
             {totalTickets > 0 ? (
               <Link
-                href="/checkout"
+                href={`/checkout?event=${encodeURIComponent(event.slug)}`}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>Continue to Checkout</span>
@@ -149,8 +162,8 @@ export function BookingSummary({
             aria-hidden="true"
           />
           <span>
-            Direct box-office allocation. Selected seats are verified during
-            checkout with instant digital pass delivery.
+            Direct box-office allocation. Selected seats are verified and
+            atomically reserved on the server during checkout.
           </span>
         </div>
       </CardContent>

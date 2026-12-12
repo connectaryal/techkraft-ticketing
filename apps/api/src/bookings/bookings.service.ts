@@ -55,6 +55,16 @@ const BOOKING_WITH_ITEMS_SELECT = {
   bookingReference: true,
   status: true,
   eventId: true,
+  event: {
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      venue: true,
+      location: true,
+      startDate: true,
+    },
+  },
   customerName: true,
   customerEmail: true,
   totalAmount: true,
@@ -87,6 +97,31 @@ type SelectedBookingRecord = Prisma.BookingGetPayload<{
 @Injectable()
 export class BookingsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async listBookings(customerEmail?: string): Promise<BookingResponse[]> {
+    const normalizedEmail = customerEmail?.trim().toLowerCase();
+    const records = await this.prisma.booking.findMany({
+      where: normalizedEmail ? { customerEmail: normalizedEmail } : undefined,
+      select: BOOKING_WITH_ITEMS_SELECT,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return records.map((record) => this.toBookingResponse(record));
+  }
+
+  async getBookingById(bookingId: string): Promise<BookingResponse> {
+    const record = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: BOOKING_WITH_ITEMS_SELECT,
+    });
+
+    if (!record) {
+      throw new NotFoundException(`Booking "${bookingId}" was not found.`);
+    }
+
+    return this.toBookingResponse(record);
+  }
 
   async createBooking(
     input: CreateBookingInput,
@@ -472,6 +507,7 @@ export class BookingsService {
       bookingReference: record.bookingReference,
       status: record.status,
       eventId: record.eventId,
+      event: record.event,
       customerName: record.customerName,
       customerEmail: record.customerEmail,
       totalAmount: record.totalAmount,

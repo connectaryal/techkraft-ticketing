@@ -4,11 +4,11 @@ import { Check, Minus, Plus } from "lucide-react"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
-import { formatCurrency } from "@/lib/mock-data"
-import type { TicketTier } from "@workspace/shared"
+import { formatCurrency } from "@/lib/formatters"
+import type { LiveTicketTier } from "@/lib/event-adapter"
 
 interface TicketTierCardProps {
-  tier: TicketTier
+  tier: LiveTicketTier
   quantity: number
   remaining: number
   maxSelectable: number
