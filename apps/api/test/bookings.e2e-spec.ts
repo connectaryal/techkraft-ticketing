@@ -470,14 +470,14 @@ describe('Ticketing API & PostgreSQL Reliability (e2e)', () => {
       await assertInventoryInvariant(fixture.eventId);
     });
 
-    it('prevents overselling under high concurrency across distinct bookings', async () => {
-      const fixture = await createTestEvent({ vipQty: 5 });
+    it('prevents overselling under 100 concurrent booking requests for 10 available tickets', async () => {
+      const fixture = await createTestEvent({ vipQty: 10 });
 
       const responses = await Promise.all(
-        Array.from({ length: 20 }, (_, i) =>
+        Array.from({ length: 100 }, (_, i) =>
           request(app.getHttpServer())
             .post('/api/v1/bookings')
-            .set('Idempotency-Key', `race-${i}-${randomUUID()}`)
+            .set('Idempotency-Key', `race-100-${i}-${randomUUID()}`)
             .send({
               eventId: fixture.eventId,
               customerName: `Buyer ${i}`,
@@ -489,15 +489,23 @@ describe('Ticketing API & PostgreSQL Reliability (e2e)', () => {
 
       const created = responses.filter((r) => r.status === 201);
       const conflicted = responses.filter((r) => r.status === 409);
+      const unexpected = responses.filter(
+        (r) => r.status !== 201 && r.status !== 409,
+      );
 
-      expect(created).toHaveLength(5);
-      expect(conflicted).toHaveLength(15);
+      expect(unexpected).toHaveLength(0);
+      expect(created).toHaveLength(10);
+      expect(conflicted).toHaveLength(90);
+
+      const uniqueBookingIds = new Set(created.map((r) => r.body.id as string));
+      expect(uniqueBookingIds.size).toBe(10);
 
       const vip = await prisma.ticketType.findUniqueOrThrow({
         where: { id: fixture.vipId },
       });
+      expect(vip.totalQuantity).toBe(10);
       expect(vip.availableQuantity).toBe(0);
-      expect(vip.reservedQuantity).toBe(5);
+      expect(vip.reservedQuantity).toBe(10);
       expect(vip.soldQuantity).toBe(0);
       await assertInventoryInvariant(fixture.eventId);
     });
