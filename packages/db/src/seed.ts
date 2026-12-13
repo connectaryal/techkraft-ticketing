@@ -9,7 +9,7 @@ if (existsSync(envPath)) {
 
 const SAMPLE_CONCERT = {
   slug: "solstice-sessions-2026",
-  title: "Solstice Sessions: Live in Symphony",
+  title: "Pulse Live: Symphony Night 2026",
   description:
     "An intimate evening pairing analog electronics with an 18-piece chamber orchestra, staged in the round inside Seattle's Harbor Hall Auditorium.",
   venue: "Harbor Hall Auditorium",

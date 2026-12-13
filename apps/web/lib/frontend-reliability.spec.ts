@@ -24,7 +24,7 @@ import { hasValidationErrors, validateCustomerInfo } from "./validation"
 const SAMPLE_EVENT_DETAIL: EventDetail = {
   id: "evt-1",
   slug: "solstice-sessions-2026",
-  title: "Solstice Sessions: Live in Symphony",
+  title: "Pulse Live: Symphony Night 2026",
   description: "Chamber orchestra live.",
   venue: "Harbor Hall Auditorium",
   location: "Seattle, WA",
@@ -58,7 +58,7 @@ const SAMPLE_BOOKING: BookingResponse = {
   event: {
     id: "evt-1",
     slug: "solstice-sessions-2026",
-    title: "Solstice Sessions: Live in Symphony",
+    title: "Pulse Live: Symphony Night 2026",
     venue: "Harbor Hall Auditorium",
     location: "Seattle, WA",
     startDate: "2026-10-18T03:00:00.000Z",

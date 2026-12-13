@@ -17,7 +17,7 @@ export const CONCERT_EVENTS: ConcertEvent[] = [
   {
     id: "evt-solstice-2026",
     slug: DEFAULT_EVENT_SLUG,
-    title: "Solstice Sessions: Live in Symphony",
+    title: "Pulse Live: Symphony Night 2026",
     subtitle: "One night only. Full 18-piece string ensemble and modular live rig.",
     artist: "Kaelen Vance & The Nocturne Ensemble",
     supportActs: ["Mira Sol", "Oslo Brass Quartet"],

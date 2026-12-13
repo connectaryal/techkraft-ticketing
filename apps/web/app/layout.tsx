@@ -25,9 +25,9 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "TechKraft Live — Solstice Sessions 2026",
+  title: "TechKraft Live — Pulse Live: Symphony Night 2026",
   description:
-    "Direct box-office tickets for Solstice Sessions: Live in Symphony at Harbor Hall Auditorium, Seattle.",
+    "Direct box-office tickets for Pulse Live: Symphony Night 2026 at Harbor Hall Auditorium, Seattle.",
 }
 
 export default function RootLayout({
