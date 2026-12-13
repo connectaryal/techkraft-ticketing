@@ -2,14 +2,14 @@
 
 This document tracks the active implementation phase, feature completion status, active work, and verified roadmap for **TechKraft Ticket Booking (TechKraft Live)**. Update this file only after verifying actual repository changes.
 
-**Last updated:** 2026-12-12 — Completed Step 10 (End-to-End Testing and Reliability Verification): added backend unit tests (`apps/api/src/bookings/booking.helpers.spec.ts`), PostgreSQL integration/concurrency/lifecycle tests (`apps/api/test/bookings.e2e-spec.ts`), frontend reliability unit tests (`apps/web/lib/frontend-reliability.spec.ts`), verified live full-stack SSR + API customer journey, ran quality gates (`format`, `typecheck`, `lint`, `test`, `test:e2e`, `build`, Prisma checks), and captured a local API performance baseline.
+**Last updated:** 2026-12-12 — Completed Step 11 (Performance Optimization & Scalability Assessment): established local load baselines (`p50`/`p95`/`p99`, throughput, pool utilization, CPU/RSS, `EXPLAIN ANALYZE`), added `bookings(createdAt DESC)` index migration, batched row-locked inventory `UPDATE` SQL statements, streamlined in-transaction idempotency checks, tuned PostgreSQL connection pool (`DATABASE_POOL_MAX=12`), added bounded pagination + catalog `Cache-Control`, removed redundant frontend post-payment refetch and global `mock-data` header import, and re-verified before/after gains and full regression tests.
 
 ---
 
 ## Current Phase
 
-- **Phase:** Step 10 Complete — End-to-End Testing & Reliability Verification
-- **Current Goal:** Backend reliability, PostgreSQL concurrency/idempotency/lifecycle guarantees, frontend validation/error-handling unit tests, live SSR + API customer journey, quality gates, and local performance baseline are verified. Live Chrome UI visual/keyboard automation was blocked by missing Chrome remote debugging (`DevToolsActivePort`). Awaiting approval before final submission docs or deployment work.
+- **Phase:** Step 11 Complete — Performance Optimization & Scalability Assessment Verified
+- **Current Goal:** Measured database, backend, and frontend optimizations applied without weakening any consistency invariant; all regression tests, concurrency tests, typecheck, lint, and production builds pass. Awaiting approval before final submission documentation or deployment work.
 
 ---
 
@@ -17,7 +17,7 @@ This document tracks the active implementation phase, feature completion status,
 
 | Unit / Feature                               | Claimed By | Branch / Scope                                                              | Status      |
 | -------------------------------------------- | ---------- | --------------------------------------------------------------------------- | ----------- |
-| End-to-End Testing & Reliability Verification | Step 10   | `main` (`apps/api/src/bookings`, `apps/api/test`, `apps/web/lib`, `README.md`, `context/progress-tracker.md`) | ✅ Verified |
+| Performance Optimization & Scalability       | Step 11    | `main` (`packages/db`, `apps/api`, `apps/web`, `context/progress-tracker.md`) | ✅ Verified |
 
 ---
 
@@ -71,7 +71,7 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 | Frontend ↔ Backend API Integration         | ✅ Complete | Live `/api/v1` integration across `/`, `/events/[slug]`, `/checkout`, `/booking/[id]`, and `/bookings` |
 | Full Test Suite Verification               | ✅ Complete | 6 API unit tests, 17 PostgreSQL E2E/concurrency tests, 10 web reliability unit tests, plus live SSR + API customer journey verification (interactive Chrome DevTools check pending remote debugging) |
 | Quality Gates (`lint`, `typecheck`, `build`) | ✅ Complete | Verified `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm --filter api test:e2e`, `pnpm build`, and Prisma schema/migration checks |
-| Local API Performance Baseline             | ✅ Complete | Measured p50, p95, throughput, and 0% error rate across `/events`, `/events/:slug`, `POST /bookings`, and `POST /bookings/:id/pay` (100 reqs @ concurrency 10) |
+| Local API Performance Baseline & Optimization | ✅ Complete | Measured before/after improvements (+50.9% `POST /bookings` throughput, -29.6% p95; +26.4% `POST /pay` throughput; +69.7% `GET /bookings` throughput via `bookings_createdAt_idx`, batched SQL updates, and pool tuning) |
 | Submission Docs (`README`, Architecture, Scaling) | ⚠️ Partial | `README.md` testing/local setup updated; dedicated architectural tradeoffs & scaling discussion still pending |
 
 ---

@@ -13,7 +13,7 @@ export interface AppEnvConfig {
 
 const DEFAULT_PORT = 8000;
 const DEFAULT_WEB_URL = 'http://localhost:3000';
-const DEFAULT_DATABASE_POOL_MAX = 25;
+const DEFAULT_DATABASE_POOL_MAX = 12;
 const DEFAULT_RESERVATION_EXPIRATION_SECONDS = 900;
 const DEFAULT_EXPIRATION_SWEEP_INTERVAL_MS = 30_000;
 const VALID_NODE_ENVS = new Set(['development', 'production', 'test']);
