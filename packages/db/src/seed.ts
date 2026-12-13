@@ -43,6 +43,15 @@ const SAMPLE_TICKET_TYPES = [
 ] as const
 
 async function main() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PRODUCTION_SEED !== "true"
+  ) {
+    throw new Error(
+      "Refusing to run database seed in production. Set ALLOW_PRODUCTION_SEED=true only if you intentionally want to upsert sample catalog records."
+    )
+  }
+
   const databaseUrl = process.env.DATABASE_URL
   if (!databaseUrl) {
     throw new Error("DATABASE_URL is required to run the database seed.")

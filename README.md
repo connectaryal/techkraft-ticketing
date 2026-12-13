@@ -5,7 +5,7 @@ Concert ticket booking app for the TechKraft assessment. It's a pnpm + Turborepo
 | Path              | Purpose                                         |
 | ----------------- | ----------------------------------------------- |
 | `apps/web`        | Next.js frontend (shadcn/ui), port 3000         |
-| `apps/api`        | NestJS REST API, port 4000                      |
+| `apps/api`        | NestJS REST API, port 8000                      |
 | `packages/db`     | Prisma schema, migrations and client (Postgres) |
 | `packages/shared` | Shared types and Zod schemas                    |
 | `packages/ui`     | shadcn/ui components                            |
@@ -22,10 +22,10 @@ Either way, once it's running you can open:
 | Service    | URL                   |
 | ---------- | --------------------- |
 | Web        | http://localhost:3000 |
-| API        | http://localhost:4000 |
+| API        | http://localhost:8000 |
 | PostgreSQL | `localhost:5432`      |
 
-> Both options use ports 3000, 4000 and 5432. Make sure nothing else is using them, and don't run both options at the same time.
+> Both options use ports 3000, 8000 and 5432. Make sure nothing else is using them, and don't run both options at the same time.
 
 ### Option A: Docker
 
@@ -87,7 +87,7 @@ To run a production build locally:
 
 ```bash
 pnpm build
-pnpm --filter api start:prod   # API on :4000
+pnpm --filter api start:prod   # API on :8000
 pnpm --filter web start        # web on :3000
 ```
 
@@ -117,23 +117,27 @@ pnpm build
 
 ## Scripts
 
-| Command            | Description                                    |
-| ------------------ | ---------------------------------------------- |
-| `pnpm dev`         | Run all apps in dev mode                       |
-| `pnpm build`       | Build all packages and apps                    |
-| `pnpm typecheck`   | Type-check the workspace                       |
-| `pnpm test`        | Run unit tests across workspaces (`api`, `web`) |
-| `pnpm --filter api test:e2e` | Run PostgreSQL integration & concurrency tests |
-| `pnpm lint`        | Lint the workspace                             |
-| `pnpm format`      | Format code with Prettier                      |
-| `pnpm db:up/down`  | Start/stop local PostgreSQL (Docker)           |
-| `pnpm db:generate` | Generate the Prisma client                     |
-| `pnpm db:migrate`  | Create/apply migrations (`prisma migrate dev`) |
-| `pnpm db:seed`     | Seed sample concert and ticket categories      |
-| `pnpm db:studio`   | Open Prisma Studio                             |
-| `pnpm docker:up`   | Build and start the full stack in Docker       |
-| `pnpm docker:logs` | Follow the logs from the Docker stack          |
-| `pnpm docker:down` | Stop the Docker stack                          |
+| Command                      | Description                                     |
+| ---------------------------- | ----------------------------------------------- |
+| `pnpm dev`                   | Run all apps in dev mode                        |
+| `pnpm build`                 | Build all packages and apps                     |
+| `pnpm typecheck`             | Type-check the workspace                        |
+| `pnpm test`                  | Run unit tests across workspaces (`api`, `web`) |
+| `pnpm --filter api test:e2e` | Run PostgreSQL integration & concurrency tests  |
+| `pnpm lint`                  | Lint the workspace                              |
+| `pnpm format`                | Format code with Prettier                       |
+| `pnpm db:up/down`            | Start/stop local PostgreSQL (Docker)            |
+| `pnpm db:generate`           | Generate the Prisma client                      |
+| `pnpm db:migrate`            | Create/apply migrations (`prisma migrate dev`)  |
+| `pnpm db:seed`               | Seed sample concert and ticket categories       |
+| `pnpm db:studio`             | Open Prisma Studio                              |
+| `pnpm docker:up`             | Build and start the full stack in Docker        |
+| `pnpm docker:logs`           | Follow the logs from the Docker stack           |
+| `pnpm docker:down`           | Stop the Docker stack                           |
+
+## Production & Deployment
+
+See [docs/production-deployment.md](docs/production-deployment.md) for production environment variables, independent deployment architecture, safe database migrations, backup/restore procedures, health checks, observability, and documented security boundaries.
 
 ## Adding UI components
 

@@ -147,14 +147,32 @@ describe('Ticketing API & PostgreSQL Reliability (e2e)', () => {
     it('reports API and PostgreSQL health', async () => {
       const healthRes = await request(app.getHttpServer())
         .get('/api/v1/health')
+        .set('X-Request-Id', 'req-e2e-health-1')
         .expect(200);
       expect(healthRes.body.status).toBe('ok');
+      expect(healthRes.headers['x-request-id']).toBe('req-e2e-health-1');
+      expect(healthRes.headers['x-content-type-options']).toBe('nosniff');
+      expect(healthRes.headers['x-frame-options']).toBe('DENY');
+      expect(healthRes.headers['x-powered-by']).toBeUndefined();
 
       const dbRes = await request(app.getHttpServer())
         .get('/api/v1/health/db')
         .expect(200);
       expect(dbRes.body.status).toBe('ok');
       expect(dbRes.body.database).toBe('connected');
+    });
+
+    it('rejects oversized JSON payloads (> 16kb) with 413', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/bookings')
+        .set('Idempotency-Key', `oversized-${randomUUID()}`)
+        .send({
+          eventId: 'evt-1',
+          customerName: 'A'.repeat(20_000),
+          customerEmail: 'large@example.com',
+          items: [{ ticketTypeId: 'tt-1', quantity: 1 }],
+        })
+        .expect(413);
     });
 
     it('enforces PostgreSQL CHECK constraint on inventory conservation invariant', async () => {

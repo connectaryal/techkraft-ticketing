@@ -6,23 +6,23 @@ Keep the implementation straightforward, maintainable, and testable as a pnpm + 
 
 ## Stack
 
-| Layer                  | Technology                                                    | Role                                                                       |
-| ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| **Monorepo Engine**    | Turborepo + pnpm workspaces                                   | Monorepo task orchestration, caching, workspace package linking            |
-| **Frontend Web App**   | Next.js 16 (App Router) + React 19 + TypeScript               | Concert discovery, event details, checkout, booking result, and history UI |
-| **UI Components**      | `@workspace/ui` (shadcn/ui + Base UI) + Tailwind CSS + Lucide | Accessible, reusable UI primitives and shared design tokens                |
-| **Backend API**        | NestJS 12 (Node ≥ 20.9, TypeScript)                           | Modular monolith REST API, validation, booking lifecycle, payment sim      |
-| **Database & ORM**     | PostgreSQL 17 + Prisma 7 (`@prisma/adapter-pg`)               | Relational source of truth, migrations, SQL integrity constraints, seeds   |
-| **Shared Contracts**   | `@workspace/shared` (Zod 4 + TypeScript)                      | Single source of truth for request/response schemas, types, and enums      |
-| **Testing**            | Vitest + Supertest                                            | Unit tests, API integration tests, PostgreSQL transaction/concurrency runs |
-| **Local Containers**   | Docker Compose                                                | Local PostgreSQL 17 and containerized `migrate`, `api`, and `web` services |
+| Layer                | Technology                                                    | Role                                                                       |
+| -------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Monorepo Engine**  | Turborepo + pnpm workspaces                                   | Monorepo task orchestration, caching, workspace package linking            |
+| **Frontend Web App** | Next.js 16 (App Router) + React 19 + TypeScript               | Concert discovery, event details, checkout, booking result, and history UI |
+| **UI Components**    | `@workspace/ui` (shadcn/ui + Base UI) + Tailwind CSS + Lucide | Accessible, reusable UI primitives and shared design tokens                |
+| **Backend API**      | NestJS 12 (Node ≥ 20.9, TypeScript)                           | Modular monolith REST API, validation, booking lifecycle, payment sim      |
+| **Database & ORM**   | PostgreSQL 17 + Prisma 7 (`@prisma/adapter-pg`)               | Relational source of truth, migrations, SQL integrity constraints, seeds   |
+| **Shared Contracts** | `@workspace/shared` (Zod 4 + TypeScript)                      | Single source of truth for request/response schemas, types, and enums      |
+| **Testing**          | Vitest + Supertest                                            | Unit tests, API integration tests, PostgreSQL transaction/concurrency runs |
+| **Local Containers** | Docker Compose                                                | Local PostgreSQL 17 and containerized `migrate`, `api`, and `web` services |
 
 ## Monorepo Workspaces
 
 ```text
 techkraft-ticketing/
 ├── apps/
-│   ├── api/                 ← NestJS REST API modular monolith (port 4000)
+│   ├── api/                 ← NestJS REST API modular monolith (port 8000)
 │   └── web/                 ← Next.js 16 App Router frontend (port 3000)
 ├── packages/
 │   ├── db/                  ← Prisma schema, migrations, seed scripts, DB client
@@ -48,13 +48,13 @@ Avoid coupling frontend and backend to implementation-specific code.
 
 ## System Boundaries
 
-| Module / Layer     | Owns & Manages                                                                                  | Must NOT Do                                                            |
-| ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `apps/api`         | Business logic, NestJS services, transactions, row-level locking, pricing, payment simulation   | Must not expose unvalidated payloads or raw internal database errors   |
-| `apps/web`         | Next.js App Router pages, layouts, presentation components, frontend state, API client calls    | Must not query PostgreSQL directly or duplicate backend business rules |
-| `packages/db`      | Prisma schema, database migrations, SQL constraints, seed scripts, Prisma client exports        | Must not contain HTTP controllers, UI logic, or business orchestration |
-| `packages/shared`  | Pure data contracts, Zod schemas, inferred TypeScript types, shared domain enums/constants      | Must not contain framework-specific logic, DB calls, or UI components  |
-| `packages/ui`      | Reusable, accessible React design primitives and Tailwind styling utilities                     | Must not depend on app routes, mock data, or domain API calls          |
+| Module / Layer    | Owns & Manages                                                                                | Must NOT Do                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `apps/api`        | Business logic, NestJS services, transactions, row-level locking, pricing, payment simulation | Must not expose unvalidated payloads or raw internal database errors   |
+| `apps/web`        | Next.js App Router pages, layouts, presentation components, frontend state, API client calls  | Must not query PostgreSQL directly or duplicate backend business rules |
+| `packages/db`     | Prisma schema, database migrations, SQL constraints, seed scripts, Prisma client exports      | Must not contain HTTP controllers, UI logic, or business orchestration |
+| `packages/shared` | Pure data contracts, Zod schemas, inferred TypeScript types, shared domain enums/constants    | Must not contain framework-specific logic, DB calls, or UI components  |
+| `packages/ui`     | Reusable, accessible React design primitives and Tailwind styling utilities                   | Must not depend on app routes, mock data, or domain API calls          |
 
 ```mermaid
 flowchart TD
@@ -165,12 +165,12 @@ Only valid transitions from `PENDING` to a single terminal state are permitted.
 
 ## Runtime & Deployment
 
-| App / Service | Runtime / Profile           | Notes                                                                               |
-| ------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| App / Service | Runtime / Profile             | Notes                                                                              |
+| ------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
 | `postgres`    | Docker (`postgres:17-alpine`) | Primary PostgreSQL database on port `5432` with persistent volume and healthcheck. |
-| `migrate`     | Docker (`app` profile)      | Runs `pnpm db:deploy` once against healthy PostgreSQL, then exits.                  |
-| `api`         | Docker (`app` profile) / Node | NestJS REST API on port `4000`; waits for `postgres` and `migrate`.               |
-| `web`         | Docker (`app` profile) / Node | Next.js 16 frontend on port `3000`; configured with `NEXT_PUBLIC_API_URL`.        |
+| `migrate`     | Docker (`app` profile)        | Runs `pnpm db:deploy` once against healthy PostgreSQL, then exits.                 |
+| `api`         | Docker (`app` profile) / Node | NestJS REST API on port `8000`; waits for `postgres` and `migrate`.                |
+| `web`         | Docker (`app` profile) / Node | Next.js 16 frontend on port `3000`; configured with `NEXT_PUBLIC_API_URL`.         |
 
 ## Core System Invariants
 
@@ -184,7 +184,7 @@ Only valid transitions from `PENDING` to a single terminal state are permitted.
    6. Create the `PENDING` booking and `BookingItem` rows.
    7. Move inventory from `availableQuantity` to `reservedQuantity`.
    8. Commit all changes atomically.
-   If any requested category lacks sufficient inventory, reject the entire booking. Never use Redis locks as the correctness mechanism, and never make external payment calls while a database transaction is open.
+      If any requested category lacks sufficient inventory, reject the entire booking. Never use Redis locks as the correctness mechanism, and never make external payment calls while a database transaction is open.
 3. **Single Terminal Transition Invariant:** Payment finalization and reservation expiration must lock the booking row and guarantee that only one terminal transition (`CONFIRMED`, `FAILED`, or `EXPIRED`) succeeds. Inventory must never be released more than once.
 4. **Database-Backed Idempotency Invariant:** Booking creation requires an `idempotencyKey` stored with a stable hash of the normalized request payload and a database unique constraint:
    - Same key + same normalized payload → return the original booking.

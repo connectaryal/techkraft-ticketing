@@ -7,6 +7,8 @@ export interface AppEnvConfig {
   webUrl: string;
   databaseUrl: string;
   databasePoolMax: number;
+  rateLimitWindowMs: number;
+  rateLimitMaxRequests: number;
   reservationExpirationSeconds: number;
   expirationSweepIntervalMs: number;
 }
@@ -14,6 +16,8 @@ export interface AppEnvConfig {
 const DEFAULT_PORT = 8000;
 const DEFAULT_WEB_URL = 'http://localhost:3000';
 const DEFAULT_DATABASE_POOL_MAX = 12;
+const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 60;
 const DEFAULT_RESERVATION_EXPIRATION_SECONDS = 900;
 const DEFAULT_EXPIRATION_SWEEP_INTERVAL_MS = 30_000;
 const VALID_NODE_ENVS = new Set(['development', 'production', 'test']);
@@ -76,6 +80,26 @@ export function getEnvConfig(): AppEnvConfig {
     );
   }
 
+  const rawRateLimitWindowMs = process.env.RATE_LIMIT_WINDOW_MS;
+  const rateLimitWindowMs = rawRateLimitWindowMs
+    ? Number(rawRateLimitWindowMs)
+    : DEFAULT_RATE_LIMIT_WINDOW_MS;
+  if (!Number.isInteger(rateLimitWindowMs) || rateLimitWindowMs < 1000) {
+    throw new Error(
+      `Invalid RATE_LIMIT_WINDOW_MS "${rawRateLimitWindowMs}". Expected an integer of at least 1000.`,
+    );
+  }
+
+  const rawRateLimitMaxRequests = process.env.RATE_LIMIT_MAX_REQUESTS;
+  const rateLimitMaxRequests = rawRateLimitMaxRequests
+    ? Number(rawRateLimitMaxRequests)
+    : DEFAULT_RATE_LIMIT_MAX_REQUESTS;
+  if (!Number.isInteger(rateLimitMaxRequests) || rateLimitMaxRequests < 1) {
+    throw new Error(
+      `Invalid RATE_LIMIT_MAX_REQUESTS "${rawRateLimitMaxRequests}". Expected a positive integer.`,
+    );
+  }
+
   const rawReservationExpirationSeconds =
     process.env.RESERVATION_EXPIRATION_SECONDS;
   const reservationExpirationSeconds = rawReservationExpirationSeconds
@@ -109,6 +133,8 @@ export function getEnvConfig(): AppEnvConfig {
     webUrl,
     databaseUrl,
     databasePoolMax,
+    rateLimitWindowMs,
+    rateLimitMaxRequests,
     reservationExpirationSeconds,
     expirationSweepIntervalMs,
   };

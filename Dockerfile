@@ -2,7 +2,7 @@
 # Multi-stage build for the whole monorepo.
 # Targets:
 #   build - full workspace with dev dependencies (used to run Prisma migrations)
-#   api   - NestJS API (port 4000)
+#   api   - NestJS API (port 8000)
 #   web   - Next.js frontend (port 3000)
 
 FROM node:24-alpine AS base
@@ -18,7 +18,7 @@ WORKDIR /app
 # ---------- Install dependencies and build ----------
 FROM base AS build
 # Baked into the client bundle at build time; it must be reachable from the browser.
-ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 COPY . .
@@ -34,12 +34,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 # ---------- API runtime ----------
 FROM node:24-alpine AS api
 ENV NODE_ENV=production
-ENV PORT=4000
+ENV PORT=8000
 WORKDIR /app
 COPY --from=prod --chown=node:node /app ./
 USER node
 WORKDIR /app/apps/api
-EXPOSE 4000
+EXPOSE 8000
 CMD ["node", "dist/main.js"]
 
 # ---------- Web runtime ----------

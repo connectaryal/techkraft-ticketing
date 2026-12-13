@@ -2,22 +2,22 @@
 
 This document tracks the active implementation phase, feature completion status, active work, and verified roadmap for **TechKraft Ticket Booking (TechKraft Live)**. Update this file only after verifying actual repository changes.
 
-**Last updated:** 2026-12-12 — Completed Step 11 (Performance Optimization & Scalability Assessment): established local load baselines (`p50`/`p95`/`p99`, throughput, pool utilization, CPU/RSS, `EXPLAIN ANALYZE`), added `bookings(createdAt DESC)` index migration, batched row-locked inventory `UPDATE` SQL statements, streamlined in-transaction idempotency checks, tuned PostgreSQL connection pool (`DATABASE_POOL_MAX=12`), added bounded pagination + catalog `Cache-Control`, removed redundant frontend post-payment refetch and global `mock-data` header import, and re-verified before/after gains and full regression tests.
+**Last updated:** 2026-12-13 — Completed Step 12 (Production Readiness, Security & Deployment Preparation): added API/web security headers, `16kb` JSON payload limit, tightened CORS, sliding-window rate limiting on booking/payment mutations, `X-Request-Id` correlation IDs and PII-free structured logging, production seed guard, Docker Compose healthcheck + `API_INTERNAL_URL`, aligned `.env.example` configs, dependency audit, and created `docs/production-deployment.md`.
 
 ---
 
 ## Current Phase
 
-- **Phase:** Step 11 Complete — Performance Optimization & Scalability Assessment Verified
-- **Current Goal:** Measured database, backend, and frontend optimizations applied without weakening any consistency invariant; all regression tests, concurrency tests, typecheck, lint, and production builds pass. Awaiting approval before final submission documentation or deployment work.
+- **Phase:** Step 12 Complete — Production Readiness, Security & Deployment Preparation Verified
+- **Current Goal:** Security hardening, observability, database production safeguards, Docker Compose runtime fixes, and deployment documentation are verified and passing all quality gates. Awaiting final approval.
 
 ---
 
 ## Active Claims (In Progress)
 
-| Unit / Feature                               | Claimed By | Branch / Scope                                                              | Status      |
-| -------------------------------------------- | ---------- | --------------------------------------------------------------------------- | ----------- |
-| Performance Optimization & Scalability       | Step 11    | `main` (`packages/db`, `apps/api`, `apps/web`, `context/progress-tracker.md`) | ✅ Verified |
+| Unit / Feature                                      | Claimed By | Branch / Scope                                                                         | Status      |
+| --------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------- | ----------- |
+| Production Readiness, Security & Deployment Prep    | Step 12    | `main` (`apps/api`, `apps/web`, `packages/db`, `docker-compose.yml`, `docs/`, `README.md`) | ✅ Verified |
 
 ---
 
@@ -72,7 +72,7 @@ Status legend: `✅ Complete` (implemented and committed), `🔄 In Progress` (a
 | Full Test Suite Verification               | ✅ Complete | 6 API unit tests, 17 PostgreSQL E2E/concurrency tests, 10 web reliability unit tests, plus live SSR + API customer journey verification (interactive Chrome DevTools check pending remote debugging) |
 | Quality Gates (`lint`, `typecheck`, `build`) | ✅ Complete | Verified `pnpm format`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm --filter api test:e2e`, `pnpm build`, and Prisma schema/migration checks |
 | Local API Performance Baseline & Optimization | ✅ Complete | Measured before/after improvements (+50.9% `POST /bookings` throughput, -29.6% p95; +26.4% `POST /pay` throughput; +69.7% `GET /bookings` throughput via `bookings_createdAt_idx`, batched SQL updates, and pool tuning) |
-| Submission Docs (`README`, Architecture, Scaling) | ⚠️ Partial | `README.md` testing/local setup updated; dedicated architectural tradeoffs & scaling discussion still pending |
+| Production Readiness, Security & Deployment Docs | ✅ Complete | Security headers, 16kb body limit, mutation rate limiter, `X-Request-Id` + structured logging, seed prod guard, Docker healthcheck + `API_INTERNAL_URL`, and `docs/production-deployment.md` |
 
 ---
 

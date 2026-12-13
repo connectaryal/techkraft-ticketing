@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { BookingStatus, EventStatus, Prisma } from '@workspace/db';
@@ -10,6 +11,7 @@ import type {
   CreateBookingInput,
   SimulatePaymentInput,
 } from '@workspace/shared';
+import { logStructuredEvent } from '../common/logging/structured-logger.js';
 import { getEnvConfig } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -98,6 +100,8 @@ type SelectedBookingRecord = Prisma.BookingGetPayload<{
 
 @Injectable()
 export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async listBookings(
@@ -230,6 +234,17 @@ export class BookingsService {
             }
 
             if (ticketType.availableQuantity < item.quantity) {
+              logStructuredEvent(
+                this.logger,
+                'warn',
+                'booking.inventory_insufficient',
+                {
+                  eventId: event.id,
+                  ticketTypeId: ticketType.id,
+                  requested: item.quantity,
+                  available: ticketType.availableQuantity,
+                },
+              );
               throw new ConflictException(
                 `Insufficient availability for "${ticketType.name}". Requested ${item.quantity}, available ${ticketType.availableQuantity}.`,
               );
@@ -300,6 +315,15 @@ export class BookingsService {
           isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         },
       );
+
+      logStructuredEvent(this.logger, 'log', 'booking.created', {
+        bookingId: booking.id,
+        bookingReference: booking.bookingReference,
+        eventId: booking.eventId,
+        totalAmountCents: booking.totalAmount,
+        itemCount: booking.items.length,
+        status: booking.status,
+      });
 
       return booking;
     } catch (error) {
@@ -381,10 +405,21 @@ export class BookingsService {
     );
 
     if (result.kind === 'expired') {
+      logStructuredEvent(this.logger, 'warn', 'payment.rejected_expired', {
+        bookingId,
+      });
       throw new ConflictException(
         `Booking "${bookingId}" has expired and can no longer be paid.`,
       );
     }
+
+    logStructuredEvent(this.logger, 'log', 'payment.finalized', {
+      bookingId: result.booking.id,
+      bookingReference: result.booking.bookingReference,
+      outcome: input.outcome,
+      status: result.booking.status,
+      totalAmountCents: result.booking.totalAmount,
+    });
 
     return result.booking;
   }
@@ -412,6 +447,12 @@ export class BookingsService {
       if (expired) {
         expiredBookingIds.push(candidate.id);
       }
+    }
+
+    if (expiredBookingIds.length > 0) {
+      logStructuredEvent(this.logger, 'log', 'booking.expiration_sweep', {
+        expiredCount: expiredBookingIds.length,
+      });
     }
 
     return {
@@ -523,10 +564,17 @@ export class BookingsService {
     requestHash: string,
   ): BookingResponse {
     if (existing.requestHash !== requestHash) {
+      logStructuredEvent(this.logger, 'warn', 'booking.idempotency_conflict', {
+        bookingId: existing.id,
+      });
       throw new ConflictException(
         'Idempotency-Key was already used with a different booking payload.',
       );
     }
+    logStructuredEvent(this.logger, 'log', 'booking.idempotency_replay', {
+      bookingId: existing.id,
+      bookingReference: existing.bookingReference,
+    });
     return this.toBookingResponse(existing);
   }
 
